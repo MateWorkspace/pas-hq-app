@@ -48,6 +48,17 @@ pub(super) fn list_by_user(user_id: i64, pagination: Pagination) -> QueryBuilder
     query
 }
 
+/// Rows for one user, unpaginated, so the caller can size its paginator.
+pub(super) fn count_by_user(user_id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM api_keys");
+    query.push(" WHERE user_id = ").push_bind(user_id);
+    query
+}
+
+pub(super) fn count_all() -> QueryBuilder<Postgres> {
+    QueryBuilder::new("SELECT COUNT(*) FROM api_keys WHERE TRUE")
+}
+
 pub(super) fn list_all(pagination: Pagination) -> QueryBuilder<Postgres> {
     let mut query = select();
     query.push(" WHERE TRUE ORDER BY user_id ASC, name ASC, id ASC");

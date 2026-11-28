@@ -16,7 +16,7 @@ use crate::{
             logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             access::permission::{CreatePermission, ListPermissions, ManagePermission},
             shared::PermissionGuard,
         },
@@ -121,7 +121,7 @@ impl ManagePermission for PermissionManagement {
         &'a self,
         context: &'a AppContext,
         request: ListPermissions,
-    ) -> UsecaseFuture<'a, Vec<Permission>> {
+    ) -> UsecaseFuture<'a, PageSlice<Permission>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[PERMISSION_LIST])

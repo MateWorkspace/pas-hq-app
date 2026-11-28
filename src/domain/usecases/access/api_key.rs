@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::ApiKey};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 use crate::domain::usecases::auth::api_key::IssuedApiKey;
 
 /// An administrator managing API keys across users.
@@ -12,13 +12,13 @@ pub trait ManageApiKey: Send + Sync {
         &'a self,
         context: &'a AppContext,
         page: Page,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>>;
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>>;
 
     fn list_user_api_keys<'a>(
         &'a self,
         context: &'a AppContext,
         input: ListUserApiKeys,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>>;
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>>;
 
     fn create_api_key<'a>(
         &'a self,

@@ -110,12 +110,15 @@ async fn list_users(
         .await
         .map_err(list_users_error)?;
 
+    let users_total = users.total;
+
     Ok(Json(UserListResponse {
         data: users
-            .into_iter()
-            .map(crate::presentation::http::dto::response::access::user)
+            .items
+            .iter()
+            .map(|user| crate::presentation::http::dto::response::access::user(user.clone()))
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, users_total),
     }))
 }
 

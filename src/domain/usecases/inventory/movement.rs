@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::StockMovement};
 
-use super::super::UsecaseFuture;
+use super::super::{PageSlice, UsecaseFuture};
 
 /// Transfer stock between two locations.
 ///
@@ -32,5 +32,5 @@ pub trait ListMovements: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: super::stock::MovementBySku,
-    ) -> UsecaseFuture<'a, Vec<StockMovement>>;
+    ) -> UsecaseFuture<'a, PageSlice<StockMovement>>;
 }

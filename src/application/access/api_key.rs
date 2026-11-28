@@ -15,7 +15,7 @@ use crate::{
             AppContext, RepositoryError, UsecaseError, ValidatorError, entity::ApiKey, logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             access::api_key::{CreateApiKey, ListUserApiKeys, ManageApiKey, SetApiKeyActive},
             auth::api_key::IssuedApiKey,
             shared::PermissionGuard,
@@ -90,7 +90,7 @@ impl ManageApiKey for ApiKeyManagement {
         &'a self,
         context: &'a AppContext,
         page: crate::domain::usecases::Page,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[APIKEY_LIST])
@@ -117,7 +117,7 @@ impl ManageApiKey for ApiKeyManagement {
         &'a self,
         context: &'a AppContext,
         input: ListUserApiKeys,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[APIKEY_LIST])

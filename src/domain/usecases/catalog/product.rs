@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::Product};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// Product CRUD for the catalog.
 ///
@@ -26,7 +26,7 @@ pub trait ManageProduct: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: ListProducts,
-    ) -> UsecaseFuture<'a, Vec<Product>>;
+    ) -> UsecaseFuture<'a, PageSlice<Product>>;
 
     fn get_product<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, Product>;
 }

@@ -12,6 +12,7 @@ use crate::{
             utility::{DbExecutor, Logger},
         },
         models::{AppContext, RepositoryError, entity::ApiKey},
+        usecases::PageSlice,
     },
     infrastructure::utility::transactor::PoolExecutor,
 };
@@ -19,6 +20,7 @@ use crate::{
 use super::{
     super::shared::{
         error::{OperationError, finish},
+        query::count_total,
         scan,
     },
     postgres_query as query,
@@ -100,21 +102,23 @@ impl ApiKeyRepository for PostgresApiKey {
         executor: Option<&'a mut dyn DbExecutor>,
         user_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKey>> {
+    ) -> RepositoryFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<ApiKey>, OperationError> = async {
+            let result: Result<PageSlice<ApiKey>, OperationError> = async {
                 let mut query = query::list_by_user(user_id, pagination);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::api_key::decode(row)?);
                 }
-                Ok(items)
+                let mut counting = query::count_by_user(user_id);
+                let total = count_total(&executor.fetch_one(counting.build()).await?)?;
+                Ok(PageSlice::new(items, total))
             }
             .await;
             finish(
@@ -132,21 +136,23 @@ impl ApiKeyRepository for PostgresApiKey {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKey>> {
+    ) -> RepositoryFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<ApiKey>, OperationError> = async {
+            let result: Result<PageSlice<ApiKey>, OperationError> = async {
                 let mut query = query::list_all(pagination);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::api_key::decode(row)?);
                 }
-                Ok(items)
+                let mut counting = query::count_all();
+                let total = count_total(&executor.fetch_one(counting.build()).await?)?;
+                Ok(PageSlice::new(items, total))
             }
             .await;
             finish(

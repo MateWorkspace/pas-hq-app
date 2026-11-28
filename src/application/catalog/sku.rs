@@ -290,7 +290,7 @@ impl RegenerateProductSkus for SkuManagement {
                         self.log_repository_error(context, tag, &error);
                         UsecaseError::Repository(error)
                     })?;
-                let stock_on_hand: i64 = holdings.iter().map(|item| item.stock).sum();
+                let stock_on_hand: i64 = holdings.items.iter().map(|item| item.stock).sum();
 
                 removed_skus.push(RemovedSku {
                     sku_id: sku.id,

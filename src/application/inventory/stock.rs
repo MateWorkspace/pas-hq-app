@@ -18,7 +18,7 @@ use crate::{
             logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             inventory::{
                 movement::{RecordMovement, TransferStock},
                 stock::{
@@ -98,7 +98,7 @@ impl GetStock for StockManagement {
         &'a self,
         context: &'a AppContext,
         request: StockByLocation,
-    ) -> UsecaseFuture<'a, Vec<Inventory>> {
+    ) -> UsecaseFuture<'a, PageSlice<Inventory>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[STOCK_LIST])
@@ -130,7 +130,7 @@ impl GetStock for StockManagement {
         &'a self,
         context: &'a AppContext,
         request: StockBySku,
-    ) -> UsecaseFuture<'a, Vec<Inventory>> {
+    ) -> UsecaseFuture<'a, PageSlice<Inventory>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[STOCK_LIST])
@@ -289,7 +289,7 @@ impl ListStock for StockManagement {
         &'a self,
         context: &'a AppContext,
         request: MovementBySku,
-    ) -> UsecaseFuture<'a, Vec<crate::domain::models::StockMovement>> {
+    ) -> UsecaseFuture<'a, PageSlice<crate::domain::models::StockMovement>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[MOVEMENT_LIST])
@@ -321,7 +321,7 @@ impl ListStock for StockManagement {
         &'a self,
         context: &'a AppContext,
         request: MovementByLocation,
-    ) -> UsecaseFuture<'a, Vec<crate::domain::models::StockMovement>> {
+    ) -> UsecaseFuture<'a, PageSlice<crate::domain::models::StockMovement>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[MOVEMENT_LIST])

@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::Permission};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// Administrative operations for authorization actions.
 ///
@@ -17,7 +17,7 @@ pub trait ManagePermission: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: ListPermissions,
-    ) -> UsecaseFuture<'a, Vec<Permission>>;
+    ) -> UsecaseFuture<'a, PageSlice<Permission>>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

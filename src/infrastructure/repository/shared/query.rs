@@ -36,6 +36,16 @@ fn contains_pattern(value: &str) -> String {
     pattern
 }
 
+/// Decode the single `COUNT(*)` column of a count query.
+///
+/// `COUNT` is `i64` in PostgreSQL and cannot be negative, so a clamp is enough to
+/// keep the total safe to expose as `u64`.
+pub(crate) fn count_total(row: &sqlx::postgres::PgRow) -> Result<u64, sqlx::Error> {
+    use sqlx::Row;
+    let total: i64 = row.try_get(0)?;
+    Ok(total.max(0) as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

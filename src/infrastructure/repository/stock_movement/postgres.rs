@@ -12,6 +12,7 @@ use crate::{
             utility::{DbExecutor, Logger},
         },
         models::{AppContext, RepositoryError, entity::StockMovement},
+        usecases::PageSlice,
     },
     infrastructure::utility::transactor::PoolExecutor,
 };
@@ -19,6 +20,7 @@ use crate::{
 use super::{
     super::shared::{
         error::{OperationError, finish},
+        query::count_total,
         scan,
     },
     postgres_query as query,
@@ -100,21 +102,23 @@ impl StockMovementRepository for PostgresStockMovement {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<StockMovement>> {
+    ) -> RepositoryFuture<'a, PageSlice<StockMovement>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<StockMovement>, OperationError> = async {
+            let result: Result<PageSlice<StockMovement>, OperationError> = async {
                 let mut query = query::list_by_sku(sku_id, pagination);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::stock_movement::decode(row)?);
                 }
-                Ok(items)
+                let mut counting = query::count_by_sku(sku_id);
+                let total = count_total(&executor.fetch_one(counting.build()).await?)?;
+                Ok(PageSlice::new(items, total))
             }
             .await;
             finish(
@@ -133,21 +137,23 @@ impl StockMovementRepository for PostgresStockMovement {
         executor: Option<&'a mut dyn DbExecutor>,
         location_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<StockMovement>> {
+    ) -> RepositoryFuture<'a, PageSlice<StockMovement>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<StockMovement>, OperationError> = async {
+            let result: Result<PageSlice<StockMovement>, OperationError> = async {
                 let mut query = query::list_by_location(location_id, pagination);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::stock_movement::decode(row)?);
                 }
-                Ok(items)
+                let mut counting = query::count_by_location(location_id);
+                let total = count_total(&executor.fetch_one(counting.build()).await?)?;
+                Ok(PageSlice::new(items, total))
             }
             .await;
             finish(

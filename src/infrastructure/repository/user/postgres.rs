@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
 
 use crate::{
     domain::{
@@ -12,6 +12,7 @@ use crate::{
             utility::{DbExecutor, Logger},
         },
         models::{AppContext, RepositoryError, entity::User},
+        usecases::PageSlice,
     },
     infrastructure::utility::transactor::PoolExecutor,
 };
@@ -99,21 +100,27 @@ impl UserRepository for PostgresUser {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<User>> {
+    ) -> RepositoryFuture<'a, PageSlice<User>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<User>, OperationError> = async {
+            let result: Result<PageSlice<User>, OperationError> = async {
                 let mut query = query::list(&filter);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::user::decode(row)?);
                 }
-                Ok(items)
+
+                // The same filter, unpaginated: the total the paginator needs.
+                let mut counting = query::count(&filter);
+                let row = executor.fetch_one(counting.build()).await?;
+                let total: i64 = row.try_get(0)?;
+
+                Ok(PageSlice::new(items, total.max(0) as u64))
             }
             .await;
             finish(

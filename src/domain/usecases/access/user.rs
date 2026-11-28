@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::User};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// Administrative operations for user identities.
 ///
@@ -26,7 +26,7 @@ pub trait ManageUser: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: ListUsers,
-    ) -> UsecaseFuture<'a, Vec<User>>;
+    ) -> UsecaseFuture<'a, PageSlice<User>>;
 
     fn get_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, User>;
 }

@@ -432,7 +432,13 @@ possible, and implement `From` into the usecase request. Response structs derive
 `Serialize` and are built by an explicit mapper function; entities are never
 serialized directly. Conventions:
 
-- Lists return `{ "data": [...], "page": { "limit", "offset" } }`.
+- Lists return `{ "data": [...], "page": { "limit", "offset", "total" } }`.
+  `total` counts the rows the filter matches, not the rows on this page, so a
+  client can size its paginator without a second request. Repositories return
+  `PageSlice<T>` and take their count from the same `WHERE` clause as the page:
+  each `postgres_query.rs` exposes `list` and `count` and both call one shared
+  `push_filters`, because a filter present in one but not the other makes the
+  pagination lie.
 - Creates return `201`, updates `200`, deletes `204`.
 - Timestamps are RFC 3339 strings.
 - Price amounts travel as text in both directions and are parsed into

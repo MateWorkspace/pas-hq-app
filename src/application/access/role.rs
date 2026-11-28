@@ -19,7 +19,7 @@ use crate::{
             AppContext, RepositoryError, UsecaseError, ValidatorError, entity::Role, logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             access::role::{CreateRole, GrantPermission, ListRoles, ManageRole, UpdateRole},
             shared::PermissionGuard,
         },
@@ -211,7 +211,7 @@ impl ManageRole for RoleManagement {
         &'a self,
         context: &'a AppContext,
         request: ListRoles,
-    ) -> UsecaseFuture<'a, Vec<Role>> {
+    ) -> UsecaseFuture<'a, PageSlice<Role>> {
         Box::pin(async move {
             self.permission_guard.require(context, &[ROLE_LIST]).await?;
 

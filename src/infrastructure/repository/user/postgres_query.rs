@@ -35,8 +35,11 @@ pub(super) fn find_by_id(id: i64) -> QueryBuilder<Postgres> {
     query
 }
 
-pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
-    let mut query = select();
+/// The filter half of a list query, shared by the page and its count.
+///
+/// Both builders call this so a filter can never exist in one and not the other;
+/// a count that disagrees with its page makes the pagination lie.
+fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     query.push(" WHERE TRUE");
     if let Some(value) = filter.role_id {
         query.push(" AND role_id = ").push_bind(value);
@@ -45,10 +48,22 @@ pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
         query.push(" AND is_active = ").push_bind(value);
     }
     if let Some(value) = &filter.name_contains {
-        push_name_contains(&mut query, "name", value);
+        push_name_contains(query, "name", value);
     }
+}
+
+pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
+    let mut query = select();
+    push_filters(&mut query, filter);
     query.push(" ORDER BY name ASC, id ASC");
     push_pagination(&mut query, filter.pagination);
+    query
+}
+
+/// How many rows the same filter matches, ignoring pagination.
+pub(super) fn count(filter: &ListArgs) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM users");
+    push_filters(&mut query, filter);
     query
 }
 

@@ -4,6 +4,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for stock-holding sites.
 ///
@@ -36,7 +37,7 @@ pub trait LocationRepository: Send + Sync {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<Location>>;
+    ) -> RepositoryFuture<'a, PageSlice<Location>>;
 
     fn update<'a>(
         &'a self,

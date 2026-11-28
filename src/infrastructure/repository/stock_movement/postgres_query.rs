@@ -47,6 +47,22 @@ pub(super) fn list_by_sku(sku_id: i64, pagination: Pagination) -> QueryBuilder<P
     query
 }
 
+pub(super) fn count_by_sku(sku_id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM stock_movements");
+    query.push(" WHERE sku_id = ").push_bind(sku_id);
+    query
+}
+
+pub(super) fn count_by_location(location_id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM stock_movements");
+    query
+        .push(" WHERE src_location_id = ")
+        .push_bind(location_id)
+        .push(" OR dest_location_id = ")
+        .push_bind(location_id);
+    query
+}
+
 pub(super) fn list_by_location(location_id: i64, pagination: Pagination) -> QueryBuilder<Postgres> {
     let mut query = select();
     query

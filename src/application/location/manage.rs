@@ -18,7 +18,7 @@ use crate::{
             logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             location::manage::{CreateLocation, ListLocations, ManageLocation, UpdateLocation},
             shared::PermissionGuard,
         },
@@ -249,7 +249,7 @@ impl ManageLocation for LocationManagement {
         &'a self,
         context: &'a AppContext,
         request: ListLocations,
-    ) -> UsecaseFuture<'a, Vec<Location>> {
+    ) -> UsecaseFuture<'a, PageSlice<Location>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[LOCATION_LIST])

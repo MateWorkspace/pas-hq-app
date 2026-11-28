@@ -57,12 +57,15 @@ async fn list_api_keys(
         .await
         .map_err(list_error)?;
 
+    let keys_total = keys.total;
+
     Ok(Json(ApiKeyListResponse {
         data: keys
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::api_key::api_key)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, keys_total),
     }))
 }
 
@@ -88,12 +91,15 @@ async fn list_user_api_keys(
         .await
         .map_err(list_user_error)?;
 
+    let keys_total = keys.total;
+
     Ok(Json(ApiKeyListResponse {
         data: keys
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::api_key::api_key)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, keys_total),
     }))
 }
 

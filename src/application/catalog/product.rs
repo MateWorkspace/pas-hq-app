@@ -18,7 +18,7 @@ use crate::{
             logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             catalog::product::{CreateProduct, ListProducts, ManageProduct, UpdateProduct},
             shared::PermissionGuard,
         },
@@ -231,7 +231,7 @@ impl ManageProduct for ProductManagement {
         &'a self,
         context: &'a AppContext,
         request: ListProducts,
-    ) -> UsecaseFuture<'a, Vec<Product>> {
+    ) -> UsecaseFuture<'a, PageSlice<Product>> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[PRODUCT_LIST])

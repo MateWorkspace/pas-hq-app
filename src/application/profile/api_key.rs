@@ -12,7 +12,7 @@ use crate::domain::{
         logger::Meta,
     },
     usecases::{
-        Page, UsecaseFuture,
+        Page, PageSlice, UsecaseFuture,
         auth::api_key::IssuedApiKey,
         profile::api_key::{CreateOwnApiKey, ManageOwnApiKey},
     },
@@ -114,7 +114,7 @@ impl ManageOwnApiKey for OwnApiKeyManagement {
         &'a self,
         context: &'a AppContext,
         page: Page,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             let tag = "application/profile/api_key/list";
             let user_id = self.owner(context, tag)?;

@@ -4,6 +4,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for the current stock of a SKU at a location.
 ///
@@ -33,7 +34,7 @@ pub trait InventoryRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         location_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<Inventory>>;
+    ) -> RepositoryFuture<'a, PageSlice<Inventory>>;
 
     fn list_by_sku<'a>(
         &'a self,
@@ -41,7 +42,7 @@ pub trait InventoryRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<Inventory>>;
+    ) -> RepositoryFuture<'a, PageSlice<Inventory>>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

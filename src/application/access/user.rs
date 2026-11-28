@@ -18,7 +18,7 @@ use crate::{
             AppContext, RepositoryError, UsecaseError, ValidatorError, entity::User, logger::Meta,
         },
         usecases::{
-            UsecaseFuture,
+            PageSlice, UsecaseFuture,
             access::user::{CreateUser, ListUsers, ManageUser, UpdateUser},
             shared::PermissionGuard,
         },
@@ -101,7 +101,7 @@ impl UserManagement {
             .await
         {
             Ok(keys) => {
-                for key in keys {
+                for key in keys.items {
                     self.api_key_cache.remove(context, &key.hashed_key).await;
                 }
             }
@@ -368,7 +368,7 @@ impl ManageUser for UserManagement {
         &'a self,
         context: &'a AppContext,
         request: ListUsers,
-    ) -> UsecaseFuture<'a, Vec<User>> {
+    ) -> UsecaseFuture<'a, PageSlice<User>> {
         Box::pin(async move {
             self.permission_guard.require(context, &[USER_LIST]).await?;
 

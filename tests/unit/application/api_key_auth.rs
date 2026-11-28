@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use pas_hq_app::domain::usecases::PageSlice;
 use pas_hq_app::{
     application::auth::ApiKeyAuthentication,
     domain::{
@@ -86,16 +87,16 @@ impl ApiKeyRepository for FakeKeys {
         _: Option<&'a mut dyn DbExecutor>,
         _: i64,
         _: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKeyEntity>> {
-        Box::pin(async { Ok(Vec::new()) })
+    ) -> RepositoryFuture<'a, PageSlice<ApiKeyEntity>> {
+        Box::pin(async { Ok(PageSlice::of(Vec::new())) })
     }
     fn list_all<'a>(
         &'a self,
         _: &'a AppContext,
         _: Option<&'a mut dyn DbExecutor>,
         _: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKeyEntity>> {
-        Box::pin(async { Ok(Vec::new()) })
+    ) -> RepositoryFuture<'a, PageSlice<ApiKeyEntity>> {
+        Box::pin(async { Ok(PageSlice::of(Vec::new())) })
     }
     fn rotate<'a>(
         &'a self,

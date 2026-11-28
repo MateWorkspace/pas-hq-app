@@ -39,13 +39,24 @@ pub(super) fn find_by_slug(slug: &str) -> QueryBuilder<Postgres> {
     query
 }
 
-pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
-    let mut query = select();
+/// The filter half, shared by the page and its count so they cannot drift.
+fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     query.push(" WHERE TRUE");
     if let Some(value) = &filter.name_contains {
-        push_name_contains(&mut query, "name", value);
+        push_name_contains(query, "name", value);
     }
+}
+
+pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
+    let mut query = select();
+    push_filters(&mut query, filter);
     query.push(" ORDER BY name ASC, id ASC");
     push_pagination(&mut query, filter.pagination);
+    query
+}
+
+pub(super) fn count(filter: &ListArgs) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM permissions");
+    push_filters(&mut query, filter);
     query
 }

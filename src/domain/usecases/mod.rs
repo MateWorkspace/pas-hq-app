@@ -7,4 +7,4 @@ pub mod misc;
 pub mod profile;
 pub mod shared;
 
-pub use shared::{Page, PermissionGuard, UsecaseFuture};
+pub use shared::{Page, PageSlice, PermissionGuard, UsecaseFuture};

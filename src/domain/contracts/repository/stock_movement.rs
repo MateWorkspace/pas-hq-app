@@ -7,6 +7,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for the append-only stock ledger.
 ///
@@ -33,7 +34,7 @@ pub trait StockMovementRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<StockMovement>>;
+    ) -> RepositoryFuture<'a, PageSlice<StockMovement>>;
 
     fn list_by_location<'a>(
         &'a self,
@@ -41,7 +42,7 @@ pub trait StockMovementRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         location_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<StockMovement>>;
+    ) -> RepositoryFuture<'a, PageSlice<StockMovement>>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

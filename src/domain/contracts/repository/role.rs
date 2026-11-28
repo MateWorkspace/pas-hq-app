@@ -4,6 +4,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for role identities.
 ///
@@ -38,7 +39,7 @@ pub trait RoleRepository: Send + Sync {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<Role>>;
+    ) -> RepositoryFuture<'a, PageSlice<Role>>;
 
     fn update<'a>(
         &'a self,

@@ -4,6 +4,7 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use pas_hq_app::domain::usecases::PageSlice;
 use pas_hq_app::{
     domain::{
         contracts::utility::Logger,
@@ -185,8 +186,9 @@ stub_usecase!(StubManageApiKey);
 stub_usecase!(StubManageOwnApiKey);
 
 /// List stubs return an empty page so query parsing is the only variable.
-fn empty<'a, T: Default + Send + 'a>() -> UsecaseFuture<'a, T> {
-    Box::pin(async { Ok(T::default()) })
+/// An empty page, for the list stubs whose result is now a `PageSlice`.
+fn empty_page<'a, T: Send + 'a>() -> UsecaseFuture<'a, PageSlice<T>> {
+    Box::pin(async { Ok(PageSlice::of(Vec::new())) })
 }
 
 fn unreachable_repository<'a, T: Send + 'a>() -> UsecaseFuture<'a, T> {
@@ -219,8 +221,8 @@ impl ManageRole for StubRole {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::access::role::ListRoles,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Role>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Role>> {
+        empty_page()
     }
     fn get_role_permissions<'a>(
         &'a self,
@@ -257,8 +259,8 @@ impl ManagePermission for StubPermission {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::access::permission::ListPermissions,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Permission>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Permission>> {
+        empty_page()
     }
 }
 
@@ -284,8 +286,8 @@ impl ManageUser for StubUser {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::access::user::ListUsers,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::User>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::User>> {
+        empty_page()
     }
     fn get_user<'a>(
         &'a self,
@@ -344,8 +346,8 @@ impl ManageProduct for StubProduct {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::catalog::product::ListProducts,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Product>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Product>> {
+        empty_page()
     }
     fn get_product<'a>(
         &'a self,
@@ -483,15 +485,15 @@ impl GetStock for StubStockRead {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::inventory::stock::StockByLocation,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Inventory>> {
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Inventory>> {
         unreachable_repository()
     }
     fn list_stock_by_sku<'a>(
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::inventory::stock::StockBySku,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Inventory>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Inventory>> {
+        empty_page()
     }
 }
 
@@ -510,14 +512,14 @@ impl ListStock for StubStockList {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::inventory::stock::MovementBySku,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::StockMovement>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::StockMovement>> {
+        empty_page()
     }
     fn list_stock_movements_by_location<'a>(
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::inventory::stock::MovementByLocation,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::StockMovement>> {
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::StockMovement>> {
         unreachable_repository()
     }
 }
@@ -561,8 +563,8 @@ impl ManageLocation for StubLocation {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::location::manage::ListLocations,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::Location>> {
-        empty()
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Location>> {
+        empty_page()
     }
     fn get_location<'a>(
         &'a self,
@@ -601,14 +603,14 @@ impl ManageApiKey for StubManageApiKey {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::Page,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::ApiKey>> {
         unreachable_repository()
     }
     fn list_user_api_keys<'a>(
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::access::api_key::ListUserApiKeys,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::ApiKey>> {
         unreachable_repository()
     }
     fn create_api_key<'a>(
@@ -642,7 +644,7 @@ impl ManageOwnApiKey for StubManageOwnApiKey {
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::Page,
-    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::entity::ApiKey>> {
+    ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::ApiKey>> {
         unreachable_repository()
     }
     fn create_own_api_key<'a>(

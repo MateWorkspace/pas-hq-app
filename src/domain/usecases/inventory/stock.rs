@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::Inventory};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// Read current stock levels.
 pub trait GetStock: Send + Sync {
@@ -14,13 +14,13 @@ pub trait GetStock: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: StockByLocation,
-    ) -> UsecaseFuture<'a, Vec<Inventory>>;
+    ) -> UsecaseFuture<'a, PageSlice<Inventory>>;
 
     fn list_stock_by_sku<'a>(
         &'a self,
         context: &'a AppContext,
         request: StockBySku,
-    ) -> UsecaseFuture<'a, Vec<Inventory>>;
+    ) -> UsecaseFuture<'a, PageSlice<Inventory>>;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -69,13 +69,13 @@ pub trait ListStock: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: MovementBySku,
-    ) -> UsecaseFuture<'a, Vec<crate::domain::models::StockMovement>>;
+    ) -> UsecaseFuture<'a, PageSlice<crate::domain::models::StockMovement>>;
 
     fn list_stock_movements_by_location<'a>(
         &'a self,
         context: &'a AppContext,
         request: MovementByLocation,
-    ) -> UsecaseFuture<'a, Vec<crate::domain::models::StockMovement>>;
+    ) -> UsecaseFuture<'a, PageSlice<crate::domain::models::StockMovement>>;
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

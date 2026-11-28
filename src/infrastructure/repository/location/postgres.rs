@@ -12,6 +12,7 @@ use crate::{
             utility::{DbExecutor, Logger},
         },
         models::{AppContext, RepositoryError, entity::Location},
+        usecases::PageSlice,
     },
     infrastructure::utility::transactor::PoolExecutor,
 };
@@ -19,6 +20,7 @@ use crate::{
 use super::{
     super::shared::{
         error::{OperationError, finish, require_affected},
+        query::count_total,
         scan,
     },
     postgres_query as query,
@@ -129,21 +131,23 @@ impl LocationRepository for PostgresLocation {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<Location>> {
+    ) -> RepositoryFuture<'a, PageSlice<Location>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
             let executor = match executor {
                 Some(executor) => &mut *executor,
                 None => &mut pool_executor,
             };
-            let result: Result<Vec<Location>, OperationError> = async {
+            let result: Result<PageSlice<Location>, OperationError> = async {
                 let mut query = query::list(&filter);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::location::decode(row)?);
                 }
-                Ok(items)
+                let mut counting = query::count(&filter);
+                let total = count_total(&executor.fetch_one(counting.build()).await?)?;
+                Ok(PageSlice::new(items, total))
             }
             .await;
             finish(

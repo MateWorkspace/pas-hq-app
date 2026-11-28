@@ -6,6 +6,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for application identities.
 ///
@@ -31,7 +32,7 @@ pub trait UserRepository: Send + Sync {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<User>>;
+    ) -> RepositoryFuture<'a, PageSlice<User>>;
 
     fn update<'a>(
         &'a self,

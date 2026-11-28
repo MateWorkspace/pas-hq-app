@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, LocationKind, entity::Location};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// The site itself: its identity, kind, address, and active state.
 ///
@@ -32,7 +32,7 @@ pub trait ManageLocation: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: ListLocations,
-    ) -> UsecaseFuture<'a, Vec<Location>>;
+    ) -> UsecaseFuture<'a, PageSlice<Location>>;
 
     fn get_location<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, Location>;
 }

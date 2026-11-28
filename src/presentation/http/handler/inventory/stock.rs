@@ -117,12 +117,15 @@ async fn list_by_location(
         .await
         .map_err(list_stock_error)?;
 
+    let items_total = items.total;
+
     Ok(Json(InventoryListResponse {
         data: items
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::inventory::inventory)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, items_total),
     }))
 }
 
@@ -148,12 +151,15 @@ async fn list_by_sku(
         .await
         .map_err(list_stock_error)?;
 
+    let items_total = items.total;
+
     Ok(Json(InventoryListResponse {
         data: items
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::inventory::inventory)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, items_total),
     }))
 }
 
@@ -179,12 +185,15 @@ async fn list_movements_by_sku(
         .await
         .map_err(list_movements_error)?;
 
+    let items_total = items.total;
+
     Ok(Json(MovementListResponse {
         data: items
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::inventory::movement)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, items_total),
     }))
 }
 
@@ -210,12 +219,15 @@ async fn list_movements_by_location(
         .await
         .map_err(list_movements_error)?;
 
+    let items_total = items.total;
+
     Ok(Json(MovementListResponse {
         data: items
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::inventory::movement)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, items_total),
     }))
 }
 

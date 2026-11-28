@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::Role};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 
 /// Administrative operations for roles and their permission grants.
 ///
@@ -25,7 +25,7 @@ pub trait ManageRole: Send + Sync {
         &'a self,
         context: &'a AppContext,
         request: ListRoles,
-    ) -> UsecaseFuture<'a, Vec<Role>>;
+    ) -> UsecaseFuture<'a, PageSlice<Role>>;
 
     fn get_role_permissions<'a>(
         &'a self,

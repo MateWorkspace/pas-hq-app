@@ -66,11 +66,14 @@ async fn list_permissions(
         .await
         .map_err(list_permissions_error)?;
 
+    let permissions_total = permissions.total;
+
     Ok(Json(PermissionListResponse {
         data: permissions
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::access::permission)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, permissions_total),
     }))
 }

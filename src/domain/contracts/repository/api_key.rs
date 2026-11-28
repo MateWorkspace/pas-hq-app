@@ -6,6 +6,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for user API keys.
 ///
@@ -32,7 +33,7 @@ pub trait ApiKeyRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         user_id: i64,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKey>>;
+    ) -> RepositoryFuture<'a, PageSlice<ApiKey>>;
 
     /// Every key in the installation, for administrator views.
     fn list_all<'a>(
@@ -40,7 +41,7 @@ pub trait ApiKeyRepository: Send + Sync {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         pagination: Pagination,
-    ) -> RepositoryFuture<'a, Vec<ApiKey>>;
+    ) -> RepositoryFuture<'a, PageSlice<ApiKey>>;
 
     /// Replace the digest and preview of an existing key, keeping its identity.
     fn rotate<'a>(

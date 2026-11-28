@@ -4,6 +4,7 @@ use crate::domain::{
 };
 
 use super::{Pagination, RepositoryFuture};
+use crate::domain::usecases::PageSlice;
 
 /// Persistence for authorization actions.
 ///
@@ -37,7 +38,7 @@ pub trait PermissionRepository: Send + Sync {
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
-    ) -> RepositoryFuture<'a, Vec<Permission>>;
+    ) -> RepositoryFuture<'a, PageSlice<Permission>>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

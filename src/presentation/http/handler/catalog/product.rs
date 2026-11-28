@@ -111,12 +111,15 @@ async fn list_products(
         .await
         .map_err(list_products_error)?;
 
+    let products_total = products.total;
+
     Ok(Json(ProductListResponse {
         data: products
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::catalog::product)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, products_total),
     }))
 }
 

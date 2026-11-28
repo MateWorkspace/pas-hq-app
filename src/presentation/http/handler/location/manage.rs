@@ -142,12 +142,15 @@ async fn list_locations(
         .await
         .map_err(list_locations_error)?;
 
+    let locations_total = locations.total;
+
     Ok(Json(LocationListResponse {
         data: locations
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::inventory::location)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, locations_total),
     }))
 }
 

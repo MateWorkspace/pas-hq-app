@@ -118,12 +118,15 @@ async fn list_roles(
         .await
         .map_err(list_roles_error)?;
 
+    let roles_total = roles.total;
+
     Ok(Json(RoleListResponse {
         data: roles
+            .items
             .into_iter()
             .map(crate::presentation::http::dto::response::access::role)
             .collect(),
-        page: PageResponse::from(page),
+        page: PageResponse::new(page, roles_total),
     }))
 }
 

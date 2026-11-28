@@ -1,6 +1,6 @@
 use crate::domain::models::{AppContext, entity::ApiKey};
 
-use super::super::{Page, UsecaseFuture};
+use super::super::{Page, PageSlice, UsecaseFuture};
 use crate::domain::usecases::auth::api_key::IssuedApiKey;
 
 /// A user managing their own API keys.
@@ -12,7 +12,7 @@ pub trait ManageOwnApiKey: Send + Sync {
         &'a self,
         context: &'a AppContext,
         page: Page,
-    ) -> UsecaseFuture<'a, Vec<ApiKey>>;
+    ) -> UsecaseFuture<'a, PageSlice<ApiKey>>;
 
     fn create_own_api_key<'a>(
         &'a self,

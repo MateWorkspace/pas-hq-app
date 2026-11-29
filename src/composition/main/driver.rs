@@ -19,6 +19,21 @@ use crate::{
     },
 };
 
+/// Every connection to the outside world, built once at startup.
+pub struct Drivers {
+    pub logger: Arc<dyn Logger>,
+    pub pool: PgPool,
+    pub cache: Arc<dyn Cache>,
+    pub object_storage: Option<ObjectStorageClient>,
+}
+
+/// The two endpoints object storage needs, resolved by the driver.
+#[derive(Clone)]
+pub struct ObjectStorageClient {
+    pub client: S3Client,
+    pub signer: S3Client,
+}
+
 /// Structured stdout logger driven by the configured format and level.
 pub fn logger(env: &AppEnv) -> Arc<dyn Logger> {
     Arc::new(WriterLogger::new(
@@ -26,37 +41,6 @@ pub fn logger(env: &AppEnv) -> Arc<dyn Logger> {
         env.logger_format,
         env.logger_level,
     ))
-}
-
-/// Every connection to the outside world, built once at startup.
-///
-/// A driver owns the *transport* — a pool, a cache client, an object-storage
-/// client — and nothing about how it is used. Infrastructure composes those into
-/// adapters, which is why choosing Moka or Redis, or resolving MinIO credentials,
-/// belongs here rather than in the adapter that happens to consume the result.
-pub struct Drivers {
-    pub logger: Arc<dyn Logger>,
-    pub pool: PgPool,
-    pub cache: Arc<dyn Cache>,
-    /// Object storage, or `None` when unconfigured. `None` is a supported state, so
-    /// infra selects the disabled adapter rather than failing startup.
-    pub object_storage: Option<ObjectStorageClient>,
-}
-
-/// The two endpoints object storage needs, resolved by the driver.
-///
-/// They are deliberately separate SDK clients and not interchangeable: writes go
-/// through the private endpoint, while read URLs are signed against the public
-/// base so a browser can reach them. A signature covers the path and `Host` it was
-/// made for, which is why the public client is configured with the base **without**
-/// its path prefix — the prefix is applied to the signed URL afterwards, because
-/// MinIO validates the path it actually receives.
-#[derive(Clone)]
-pub struct ObjectStorageClient {
-    /// Private endpoint: reads, writes, and deletes.
-    pub client: S3Client,
-    /// Public base: signs only. Never used for a request.
-    pub signer: S3Client,
 }
 
 pub async fn build(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Drivers, DriverError> {
@@ -95,9 +79,6 @@ async fn connect(env: &AppEnv) -> Result<PgPool, DriverError> {
 }
 
 /// Select and open the configured cache backend.
-///
-/// The choice is configuration, so it lives with the other drivers: an adapter
-/// should not know which backend it is running on.
 async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, DriverError> {
     match env.cache_backend {
         CacheBackend::Moka => Ok(Arc::new(MokaCache::new(
@@ -139,9 +120,6 @@ fn object_storage(env: &AppEnv) -> Option<ObjectStorageClient> {
 }
 
 /// One SDK client pointed at `endpoint`, with path-style addressing.
-///
-/// MinIO serves buckets as path segments (`host/bucket/key`), so virtual-hosted
-/// addressing would produce `bucket.host/key` and fail DNS.
 fn s3_client(endpoint: &str, region: &str, credentials: &Credentials) -> S3Client {
     let config = aws_sdk_s3::Config::builder()
         .behavior_version_latest()

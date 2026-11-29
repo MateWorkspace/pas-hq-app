@@ -580,8 +580,8 @@ infrastructure.rs  every Postgres* repository, CachedRolePermission,
                    all validators
 application.rs     every usecase implementation, in dependency order
 presentation.rs    the Router, from filled http::Dependencies
-launcher.rs        driver -> infrastructure -> application -> presentation
-runner.rs          settings, migrations, seeds, listener, signals, pool cleanup
+lifecycle.rs       launch/launch_with, and one linear run(): wire ->
+                   migrate -> seed -> bind -> serve -> drain -> close
 mod.rs             module declarations + public re-exports
 ```
 
@@ -594,25 +594,31 @@ async fn main() -> ExitCode {
 }
 ```
 
-Startup sequence in `runner.rs`:
+`lifecycle.rs` is one file and one flow, read top to bottom:
 
-1. Load `AppEnv` (`config::env::load`) and `AppInfo` (`config::app::load`). A
-   configuration failure is reported to stderr and exits non-zero, before a
-   logger exists.
-2. Build the logger from settings and log `service starting` with name, version,
-   and address.
-3. Build drivers (pool), then infrastructure, application, and presentation. 4.
-Apply migrations (`_sqlx_migrations`), then seeds (`schema_seeds`). 5. Bind
-`PASHQ_HTTP_ADDR`, log `http listener bound` with the resolved address. 6. Serve
-with graceful shutdown on SIGINT/SIGTERM. 7. Drain within
-`PASHQ_SHUTDOWN_TIMEOUT_MS`, then close the pool with the same
-   deadline. Cleanup also runs after a failure, without replacing the original
-   error.
+1. `launch` loads `AppEnv` and `AppInfo`. A configuration failure goes to stderr
+   and exits non-zero, before a logger exists.
+2. `run` builds the drivers, then infrastructure, application, and presentation.
+   The drivers own every connection, so the pool is closed at the end of this
+   same function — nothing has to hand a future to another function to keep it
+   alive.
+3. Apply migrations (`_sqlx_migrations`), then seeds (`schema_seeds`), which run
+   second because they depend on the schema and keep their own version table.
+4. Bind `PASHQ_HTTP_ADDR` and log `http listener bound` with the resolved address.
+5. Serve with graceful shutdown on SIGINT/SIGTERM.
+6. Close the pool within `PASHQ_SHUTDOWN_TIMEOUT_MS`. A close failure is a warning
+   and never replaces the error that stopped the service.
+
+The shutdown deadline bounds the **drain**, not the serving. A timeout wrapped
+around the whole server would stop a healthy process after that many seconds of
+ordinary work — which is exactly what an earlier version did, and it only showed
+up as a `shutdown exceeded its deadline` line fifteen seconds after a clean start.
 
 `launch_with(env, shutdown)` accepts an injected shutdown future for tests.
 
-`LaunchError` classifies `Signal`, `Database`, `Cache`, `Migration`, `Seed`,
-`Bind`, `Serve`, `ServerStopped`, and `ShutdownTimeout`. A normal signal-driven
+`LaunchError` classifies `Signal`, `Driver`, `Migration`, `Seed`, `Bind`, `Serve`,
+`Stopped`, and `ShutdownTimeout`, and derives `Display`/`source` from
+`thiserror`. A normal signal-driven
 shutdown exits zero; every failure exits non-zero. Lifecycle logs never dump
 settings, passwords, connection strings, or request data.
 

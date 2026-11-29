@@ -33,6 +33,7 @@ aws-config = "1.13.4"
 aws-credential-types = "1.3.1"
 url = "2.5.9"
 image = { version = "0.25.10", features = ["jpeg", "png"] }
+thiserror = "2.0.21"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

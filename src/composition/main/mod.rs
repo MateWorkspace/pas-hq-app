@@ -1,8 +1,7 @@
 mod application;
 pub(crate) mod driver;
 mod infrastructure;
-mod launcher;
+mod lifecycle;
 mod presentation;
-mod runner;
 
-pub use runner::{LaunchError, launch, launch_with};
+pub use lifecycle::{LaunchError, launch, launch_with};

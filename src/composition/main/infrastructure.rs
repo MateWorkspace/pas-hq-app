@@ -69,10 +69,6 @@ pub struct Infrastructure {
 }
 
 /// Compose every adapter over the driver's connections.
-///
-/// Infallible: a pool, a cache, and a bucket are opened by the driver, so nothing
-/// here can fail. That is why the driver owns them — a constructor that cannot
-/// fail is a constructor with nothing left to decide.
 pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let logger = drivers.logger.clone();
     let pool: PgPool = drivers.pool.clone();
@@ -122,9 +118,7 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let locations: Arc<dyn LocationRepository> =
         Arc::new(PostgresLocation::new(pool.clone(), logger.clone()));
 
-    // Object storage is optional: unconfigured means avatars are off, not that the
-    // service refuses to start. The disabled implementation answers `configured`
-    // false so a usecase can say so plainly instead of surfacing a driver error.
+    // Object storage is optional
     let avatar_storage: Arc<dyn AvatarStorage> = match &drivers.object_storage {
         Some(storage) => Arc::new(MinioAvatarStorage::new(
             storage.clone(),

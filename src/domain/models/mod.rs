@@ -1,4 +1,5 @@
 pub mod app;
+pub mod avatar;
 pub mod entity;
 pub mod error;
 pub mod logger;
@@ -10,5 +11,6 @@ pub use entity::{
     RolePermission, StockMovement, User,
 };
 pub use error::{
-    ApiKeyError, PasswordError, RepositoryError, TokenError, UsecaseError, ValidatorError,
+    ApiKeyError, PasswordError, RepositoryError, StorageError, TokenError, UsecaseError,
+    ValidatorError,
 };

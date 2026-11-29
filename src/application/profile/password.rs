@@ -137,6 +137,8 @@ impl ChangePassword for PasswordChange {
                         password_hash: Some(password_hash),
                         email: None,
                         phone: None,
+                        clear_email: false,
+                        clear_phone: false,
                         is_email_verified: None,
                         is_phone_verified: None,
                         updated_by: Some(user_id),

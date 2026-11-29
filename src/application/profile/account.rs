@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use crate::domain::{
     contracts::{
-        repository::user::{UpdateArgs, UserRepository},
+        repository::{
+            base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
+            user::{UpdateArgs, UserRepository},
+        },
+        storage::AvatarStorage,
         utility::Logger,
-        validator::UserValidator,
+        validator::{AuthValidator, UserValidator},
     },
-    models::{
-        AppContext, RepositoryError, UsecaseError, ValidatorError, entity::User, logger::Meta,
-    },
+    models::{AppContext, RepositoryError, UsecaseError, ValidatorError, logger::Meta},
     usecases::{
         UsecaseFuture,
-        profile::account::{ManageAccount, UpdateAccount},
+        profile::account::{AccountDetail, ManageAccount, UpdateAccount},
     },
 };
 
@@ -19,21 +21,36 @@ use crate::domain::{
 ///
 /// The target user is always `context.actor_id()`; there is no permission guard
 /// because the operation only touches the caller's own account.
+///
+/// Two records live behind this: the user row (name, bio, avatar key) and the
+/// credential row (username, email, phone). They are edited through one request
+/// because the account page presents one form, and a partial save would leave the
+/// person unsure which half applied.
 pub struct AccountManagement {
     users: Arc<dyn UserRepository>,
+    base_auths: Arc<dyn BaseAuthRepository>,
+    storage: Arc<dyn AvatarStorage>,
     validator: Arc<dyn UserValidator>,
+    auth_validator: Arc<dyn AuthValidator>,
     logger: Arc<dyn Logger>,
 }
 
 impl AccountManagement {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         users: Arc<dyn UserRepository>,
+        base_auths: Arc<dyn BaseAuthRepository>,
+        storage: Arc<dyn AvatarStorage>,
         validator: Arc<dyn UserValidator>,
+        auth_validator: Arc<dyn AuthValidator>,
         logger: Arc<dyn Logger>,
     ) -> Self {
         Self {
             users,
+            base_auths,
+            storage,
             validator,
+            auth_validator,
             logger,
         }
     }
@@ -67,12 +84,12 @@ impl AccountManagement {
 }
 
 impl ManageAccount for AccountManagement {
-    fn get_account<'a>(&'a self, context: &'a AppContext) -> UsecaseFuture<'a, User> {
+    fn get_account<'a>(&'a self, context: &'a AppContext) -> UsecaseFuture<'a, AccountDetail> {
         Box::pin(async move {
             let user_id = self.actor(context, "application/profile/account/get")?;
 
-            match self.users.find_by_id(context, None, user_id).await {
-                Ok(Some(user)) => Ok(user),
+            let user = match self.users.find_by_id(context, None, user_id).await {
+                Ok(Some(user)) => user,
                 Ok(None) => {
                     self.logger.error(
                         context,
@@ -80,13 +97,50 @@ impl ManageAccount for AccountManagement {
                         "the signed-in user's record was not found",
                         Some(&Meta::from([("user_id".into(), user_id.into())])),
                     );
-                    Err(UsecaseError::Repository(RepositoryError::UserNotFound))
+                    return Err(UsecaseError::Repository(RepositoryError::UserNotFound));
                 }
                 Err(error) => {
                     self.log_repository_error(context, "application/profile/account/get", &error);
-                    Err(UsecaseError::Repository(error))
+                    return Err(UsecaseError::Repository(error));
                 }
-            }
+            };
+
+            let credentials = match self
+                .base_auths
+                .find_by_user_id(context, None, user_id)
+                .await
+            {
+                Ok(credentials) => credentials,
+                Err(error) => {
+                    self.log_repository_error(context, "application/profile/account/get", &error);
+                    return Err(UsecaseError::Repository(error));
+                }
+            };
+
+            // A missing URL degrades to no picture rather than failing the page: the
+            // avatar is decoration beside the account's real data.
+            let avatar_url = match user.avatar_path.as_deref() {
+                None => None,
+                Some(_) if !self.storage.configured() => None,
+                Some(key) => match self.storage.presigned_url(context, key).await {
+                    Ok(url) => Some(url),
+                    Err(error) => {
+                        self.logger.warn(
+                            context,
+                            "application/profile/account/get",
+                            "avatar URL could not be presigned",
+                            Some(&Meta::from([("error_code".into(), error.code().into())])),
+                        );
+                        None
+                    }
+                },
+            };
+
+            Ok(AccountDetail {
+                user,
+                credentials,
+                avatar_url,
+            })
         })
     }
 
@@ -94,10 +148,12 @@ impl ManageAccount for AccountManagement {
         &'a self,
         context: &'a AppContext,
         input: UpdateAccount,
-    ) -> UsecaseFuture<'a, User> {
+    ) -> UsecaseFuture<'a, AccountDetail> {
         Box::pin(async move {
             let user_id = self.actor(context, "application/profile/account/update")?;
 
+            // Validate everything before writing anything: a rejected username after
+            // the name was saved would leave a half-applied edit.
             if let Some(name) = &input.name
                 && let Err(error) = self.validator.name(context, name)
             {
@@ -110,8 +166,17 @@ impl ManageAccount for AccountManagement {
                 self.log_validation_error(context, "application/profile/account/update", &error);
                 return Err(UsecaseError::Validation(error));
             }
+            if let Some(username) = &input.username
+                && let Err(error) = self.auth_validator.username(context, username)
+            {
+                self.log_validation_error(context, "application/profile/account/update", &error);
+                return Err(UsecaseError::Validation(error));
+            }
 
-            match self
+            // The user row first: it holds the values the page renders first, and a
+            // conflict on the credential row is reported rather than rolled back
+            // silently.
+            let user = match self
                 .users
                 .update(
                     context,
@@ -121,7 +186,9 @@ impl ManageAccount for AccountManagement {
                         role_id: None,
                         name: input.name,
                         bio: input.bio,
-                        avatar_path: input.avatar_path,
+                        // Owned by the avatar usecase; never set through this path.
+                        avatar_path: None,
+                        clear_avatar_path: false,
                         is_active: None,
                         suspended_until: None,
                         clear_suspended_until: false,
@@ -130,25 +197,106 @@ impl ManageAccount for AccountManagement {
                 )
                 .await
             {
-                Ok(user) => {
-                    let meta = Meta::from([("user_id".into(), user.id.into())]);
-                    self.logger.info(
-                        context,
-                        "application/profile/account/update",
-                        "account updated",
-                        Some(&meta),
-                    );
-                    Ok(user)
-                }
+                Ok(user) => user,
                 Err(error) => {
                     self.log_repository_error(
                         context,
                         "application/profile/account/update",
                         &error,
                     );
-                    Err(UsecaseError::Repository(error))
+                    return Err(UsecaseError::Repository(error));
+                }
+            };
+
+            let touches_credentials =
+                input.username.is_some() || input.email.is_some() || input.phone.is_some();
+
+            if touches_credentials {
+                // An empty string clears the field; `None` leaves it alone.
+                let clears = |value: &Option<String>| value.as_deref() == Some("");
+
+                let auth = match self
+                    .base_auths
+                    .find_by_user_id(context, None, user_id)
+                    .await
+                {
+                    Ok(Some(auth)) => auth,
+                    Ok(None) => {
+                        self.logger.error(
+                            context,
+                            "application/profile/account/update",
+                            "credentials were not found for the signed-in user",
+                            Some(&Meta::from([("user_id".into(), user_id.into())])),
+                        );
+                        return Err(UsecaseError::Repository(RepositoryError::BaseAuthNotFound));
+                    }
+                    Err(error) => {
+                        self.log_repository_error(
+                            context,
+                            "application/profile/account/update",
+                            &error,
+                        );
+                        return Err(UsecaseError::Repository(error));
+                    }
+                };
+
+                match self
+                    .base_auths
+                    .update(
+                        context,
+                        None,
+                        auth.id,
+                        BaseAuthUpdateArgs {
+                            username: input.username,
+                            password_hash: None,
+                            email: input.email.clone().filter(|value| !value.is_empty()),
+                            phone: input.phone.clone().filter(|value| !value.is_empty()),
+                            clear_email: clears(&input.email),
+                            clear_phone: clears(&input.phone),
+                            is_email_verified: None,
+                            is_phone_verified: None,
+                            updated_by: Some(user_id),
+                        },
+                    )
+                    .await
+                {
+                    Ok(_) => {}
+                    Err(error) => {
+                        self.log_repository_error(
+                            context,
+                            "application/profile/account/update",
+                            &error,
+                        );
+                        return Err(UsecaseError::Repository(error));
+                    }
                 }
             }
+
+            let credentials = self
+                .base_auths
+                .find_by_user_id(context, None, user_id)
+                .await
+                .ok()
+                .flatten();
+
+            let avatar_url = match user.avatar_path.as_deref() {
+                None => None,
+                Some(_) if !self.storage.configured() => None,
+                Some(key) => self.storage.presigned_url(context, key).await.ok(),
+            };
+
+            self.logger.info(
+                context,
+                "application/profile/account/update",
+                "account updated",
+                Some(&Meta::from([("user_id".into(), user.id.into())])),
+            );
+
+            Ok(AccountDetail {
+                user,
+                credentials,
+                avatar_url,
+            })
         })
     }
 }

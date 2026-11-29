@@ -79,6 +79,8 @@ pub struct UpdateUser {
     pub name: Option<String>,
     pub bio: Option<String>,
     pub avatar_path: Option<String>,
+    /// Removes the avatar. Needed because an absent `avatar_path` means unchanged.
+    pub clear_avatar_path: bool,
     pub is_active: Option<bool>,
     pub suspended_until: Option<chrono::DateTime<chrono::Utc>>,
     pub clear_suspended_until: bool,

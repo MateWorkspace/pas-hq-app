@@ -26,6 +26,7 @@ pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
                 manage_user: application.manage_user.clone(),
                 manage_api_key: application.manage_api_key.clone(),
                 manage_account: application.manage_account.clone(),
+                manage_avatar: application.manage_avatar.clone(),
                 change_password: application.change_password.clone(),
                 manage_own_api_key: application.manage_own_api_key.clone(),
                 manage_product: application.manage_product.clone(),

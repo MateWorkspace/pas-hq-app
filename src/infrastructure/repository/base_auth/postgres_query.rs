@@ -55,7 +55,9 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
     if input.username.is_none()
         && input.password_hash.is_none()
         && input.email.is_none()
+        && !input.clear_email
         && input.phone.is_none()
+        && !input.clear_phone
         && input.is_email_verified.is_none()
         && input.is_phone_verified.is_none()
     {
@@ -73,10 +75,14 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
             sets.push("password_hash = ")
                 .push_bind_unseparated(value.clone());
         }
-        if let Some(value) = &input.email {
+        if input.clear_email {
+            sets.push("email = NULL");
+        } else if let Some(value) = &input.email {
             sets.push("email = ").push_bind_unseparated(value.clone());
         }
-        if let Some(value) = &input.phone {
+        if input.clear_phone {
+            sets.push("phone = NULL");
+        } else if let Some(value) = &input.phone {
             sets.push("phone = ").push_bind_unseparated(value.clone());
         }
         if let Some(value) = input.is_email_verified {

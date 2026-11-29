@@ -72,6 +72,7 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         && input.name.is_none()
         && input.bio.is_none()
         && input.avatar_path.is_none()
+        && !input.clear_avatar_path
         && input.is_active.is_none()
         && input.suspended_until.is_none()
         && !input.clear_suspended_until
@@ -91,7 +92,9 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         if let Some(value) = &input.bio {
             sets.push("bio = ").push_bind_unseparated(value.clone());
         }
-        if let Some(value) = &input.avatar_path {
+        if input.clear_avatar_path {
+            sets.push("avatar_path = NULL");
+        } else if let Some(value) = &input.avatar_path {
             sets.push("avatar_path = ")
                 .push_bind_unseparated(value.clone());
         }

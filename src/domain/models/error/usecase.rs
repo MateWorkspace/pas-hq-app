@@ -1,6 +1,8 @@
 use std::{error::Error as StdError, fmt};
 
-use super::{ApiKeyError, PasswordError, RepositoryError, TokenError, ValidatorError};
+use super::{
+    ApiKeyError, PasswordError, RepositoryError, StorageError, TokenError, ValidatorError,
+};
 
 /// Application failures preserve the classification of the capability that failed.
 #[derive(Debug)]
@@ -10,6 +12,7 @@ pub enum UsecaseError {
     Password(PasswordError),
     Token(TokenError),
     ApiKey(ApiKeyError),
+    Storage(StorageError),
     Forbidden,
     Unauthorized,
     Database(sqlx::Error),
@@ -23,6 +26,7 @@ impl UsecaseError {
             Self::Password(error) => error.code(),
             Self::Token(error) => error.code(),
             Self::ApiKey(error) => error.code(),
+            Self::Storage(error) => error.code(),
             Self::Forbidden => "FORBIDDEN",
             Self::Unauthorized => "UNAUTHORIZED",
             Self::Database(_) => "DATABASE_FAILURE",
@@ -38,6 +42,7 @@ impl fmt::Display for UsecaseError {
             Self::Password(error) => error.fmt(formatter),
             Self::Token(error) => error.fmt(formatter),
             Self::ApiKey(error) => error.fmt(formatter),
+            Self::Storage(error) => error.fmt(formatter),
             Self::Forbidden => formatter.write_str("permission is required for this operation"),
             Self::Unauthorized => formatter.write_str("the request is not authenticated"),
             Self::Database(error) => write!(formatter, "database operation failed: {error}"),
@@ -53,6 +58,7 @@ impl StdError for UsecaseError {
             Self::Password(error) => Some(error),
             Self::Token(error) => Some(error),
             Self::ApiKey(error) => Some(error),
+            Self::Storage(error) => Some(error),
             Self::Database(error) => Some(error),
             Self::Forbidden | Self::Unauthorized => None,
         }
@@ -86,6 +92,12 @@ impl From<TokenError> for UsecaseError {
 impl From<ApiKeyError> for UsecaseError {
     fn from(error: ApiKeyError) -> Self {
         Self::ApiKey(error)
+    }
+}
+
+impl From<StorageError> for UsecaseError {
+    fn from(error: StorageError) -> Self {
+        Self::Storage(error)
     }
 }
 

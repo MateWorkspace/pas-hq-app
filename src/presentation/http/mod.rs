@@ -22,6 +22,7 @@ pub struct Dependencies {
     pub manage_api_key: Arc<dyn crate::domain::usecases::access::ManageApiKey>,
 
     pub manage_account: Arc<dyn crate::domain::usecases::profile::ManageAccount>,
+    pub manage_avatar: Arc<dyn crate::domain::usecases::profile::ManageAvatar>,
     pub manage_own_api_key: Arc<dyn crate::domain::usecases::profile::ManageOwnApiKey>,
     pub change_password: Arc<dyn crate::domain::usecases::profile::ChangePassword>,
 

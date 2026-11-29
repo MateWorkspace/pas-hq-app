@@ -233,6 +233,9 @@ and composition builds them in dependency order.
   `AppContextFactory`, and the transactor (`DbExecutor` + `Transactor`).
 - `contracts/caching/` — `Cache` (byte-oriented, async) and `ApiKeyClaimsCache`
   (typed on `AccessClaims`).
+- `contracts/storage/` — `AvatarStorage`: put, remove, and presign an object.
+  Its own group rather than a repository, because a repository is rows in a
+  database and this is bytes in a bucket.
 - `contracts/validator/` — one trait per group: `AuthValidator`,
   `RoleValidator`, `PermissionValidator`, `UserValidator`, `ProductValidator`,
   `LocationValidator`, `ApiKeyValidator`. Each method is `(&AppContext, &str) ->
@@ -352,6 +355,29 @@ use. It mirrors `domain/contracts/validator/`.
   `RegexApiKeyValidator`. Limits live in `validator/shared.rs`. A rejection logs
   once at ERROR with `error_code` and `reason`; valid input never touches the
   logger.
+
+**Object storage** — `storage/avatar/`:
+
+- `MinioAvatarStorage` holds **two SDK clients and they are not
+  interchangeable**. Writes and deletes go through `PASHQ_MINIO_URI` over the
+  private network; only read URLs are signed, against `PASHQ_MINIO_BASE_URL`.
+  Signing a write would route every upload through the public gateway for no
+  benefit, and signing against the private endpoint produces a URL no browser can
+  reach.
+- A presigned URL cannot survive a path rewrite. A signature covers the path and
+  `Host`, so the reader must request exactly what was signed: the gateway strips
+  the base path rather than the app omitting it. `minio_base_prefix` is applied to
+  the signed URL **after** signing, and never to the endpoint — putting it in the
+  endpoint makes the SDK sign a path MinIO never receives.
+- The bucket is never created by the application. A deployment provisions it once
+  and the app fails loudly rather than inventing a second one.
+- Object storage is optional. Without `PASHQ_MINIO_URI`, `DisabledAvatarStorage`
+  answers `configured()` false and every operation reports `NotConfigured`, which
+  presentation turns into "avatars are not available" instead of a 500 that reads
+  like an outage.
+- A new object key per upload (`domain/models/avatar`) makes replacement safe: the
+  previous object keeps serving until its URL expires, so a reader never sees a
+  half-written file, and a cached key is always a different key.
 
 ### Application
 

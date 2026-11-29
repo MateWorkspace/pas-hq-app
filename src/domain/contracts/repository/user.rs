@@ -60,15 +60,19 @@ pub struct CreateArgs {
     pub created_by: Option<i64>,
 }
 
-/// Fields left `None` are unchanged. `clear_suspended_until` takes precedence over
-/// `suspended_until`, setting the suspension to NULL; there is no way to clear
-/// `avatar_path` yet.
+/// Fields left `None` are unchanged.
+///
+/// `avatar_path` and `suspended_until` are nullable, so `None` cannot mean both
+/// "leave it" and "clear it". The `clear_` flags carry the second meaning and take
+/// precedence over the paired value, which is what removing an avatar needs: the
+/// column has to become NULL, and an absent field would leave the old key in place.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UpdateArgs {
     pub role_id: Option<i64>,
     pub name: Option<String>,
     pub bio: Option<String>,
     pub avatar_path: Option<String>,
+    pub clear_avatar_path: bool,
     pub is_active: Option<bool>,
     pub suspended_until: Option<DateTime<Utc>>,
     pub clear_suspended_until: bool,

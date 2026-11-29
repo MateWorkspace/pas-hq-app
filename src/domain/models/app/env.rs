@@ -77,4 +77,21 @@ pub struct AppEnv {
 
     pub http_addr: SocketAddr,
     pub shutdown_timeout: Duration,
+
+    pub minio_uri: String,
+    pub minio_access_key: String,
+    pub minio_secret_key: String,
+    pub minio_bucket: String,
+    pub minio_region: String,
+    pub minio_base_url: String,
+    pub minio_base_prefix: String,
+    pub minio_avatar_prefix: String,
+    pub minio_presign_ttl: Duration,
+}
+
+impl AppEnv {
+    /// True when object storage was configured, which enables avatars.
+    pub fn minio_enabled(&self) -> bool {
+        !self.minio_uri.is_empty()
+    }
 }

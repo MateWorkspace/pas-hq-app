@@ -8,7 +8,7 @@ use crate::{
         inventory::StockManagement,
         location::LocationManagement,
         misc::{AppContextCreator, RolePermissionGuard},
-        profile::{AccountManagement, OwnApiKeyManagement, PasswordChange},
+        profile::{AccountManagement, AvatarManagement, OwnApiKeyManagement, PasswordChange},
     },
     domain::{
         contracts::utility::{ApiKey, Logger, Password, Token},
@@ -23,7 +23,7 @@ use crate::{
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
             misc::CreateAppContext,
-            profile::{ChangePassword, ManageAccount, ManageOwnApiKey},
+            profile::{ChangePassword, ManageAccount, ManageAvatar, ManageOwnApiKey},
             shared::PermissionGuard,
         },
     },
@@ -46,6 +46,7 @@ pub struct Application {
     pub manage_api_key: Arc<dyn ManageApiKey>,
 
     pub manage_account: Arc<dyn ManageAccount>,
+    pub manage_avatar: Arc<dyn ManageAvatar>,
     pub change_password: Arc<dyn ChangePassword>,
     pub manage_own_api_key: Arc<dyn ManageOwnApiKey>,
 
@@ -137,9 +138,18 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         logger.clone(),
     ));
 
+    let manage_avatar: Arc<dyn ManageAvatar> = Arc::new(AvatarManagement::new(
+        infrastructure.users.clone(),
+        infrastructure.avatar_storage.clone(),
+        logger.clone(),
+    ));
+
     let manage_account: Arc<dyn ManageAccount> = Arc::new(AccountManagement::new(
         infrastructure.users.clone(),
+        infrastructure.base_auths.clone(),
+        infrastructure.avatar_storage.clone(),
         infrastructure.user_validator.clone(),
+        infrastructure.auth_validator.clone(),
         logger.clone(),
     ));
 
@@ -221,6 +231,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         manage_user,
         manage_api_key,
         manage_account,
+        manage_avatar,
         change_password,
         manage_own_api_key,
         manage_product,

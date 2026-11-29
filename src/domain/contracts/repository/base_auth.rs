@@ -70,12 +70,19 @@ pub struct CreateArgs {
 }
 
 /// Fields left `None` are unchanged.
+///
+/// `email` and `phone` are nullable in the schema, so `None` cannot mean both
+/// "leave it" and "clear it". The `clear_` flags carry the second meaning, the same
+/// way `clear_suspended_until` does on a user: an absent value and an emptied field
+/// are different requests.
 #[derive(Clone, Eq, PartialEq)]
 pub struct UpdateArgs {
     pub username: Option<String>,
     pub password_hash: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
+    pub clear_email: bool,
+    pub clear_phone: bool,
     pub is_email_verified: Option<bool>,
     pub is_phone_verified: Option<bool>,
     pub updated_by: Option<i64>,
@@ -101,6 +108,8 @@ impl fmt::Debug for UpdateArgs {
             .field("username", &self.username)
             .field("email", &self.email)
             .field("phone", &self.phone)
+            .field("clear_email", &self.clear_email)
+            .field("clear_phone", &self.clear_phone)
             .field("is_email_verified", &self.is_email_verified)
             .field("is_phone_verified", &self.is_phone_verified)
             .field("updated_by", &self.updated_by)

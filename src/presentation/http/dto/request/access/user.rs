@@ -76,6 +76,10 @@ pub struct UpdateUserRequest {
     pub name: Option<String>,
     pub bio: Option<String>,
     pub avatar_path: Option<String>,
+    /// Removes the avatar. An absent `avatar_path` means unchanged, so this
+    /// flag is what makes "no avatar" requestable.
+    #[serde(default)]
+    pub clear_avatar_path: bool,
     pub is_active: Option<bool>,
     /// RFC 3339 timestamp, or `null`.
     pub suspended_until: Option<String>,
@@ -100,6 +104,7 @@ impl UpdateUserRequest {
             name: self.name,
             bio: self.bio,
             avatar_path: self.avatar_path,
+            clear_avatar_path: self.clear_avatar_path,
             is_active: self.is_active,
             suspended_until,
             clear_suspended_until: self.clear_suspended_until,

@@ -4,10 +4,20 @@ use crate::domain::usecases::profile::{account::UpdateAccount, password::ChangeP
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+/// Fields left `null` or absent are unchanged.
+///
+/// An empty string clears a contact field: JSON has one `null` and the query one
+/// `NULL`, but "absent" and "emptied" are different requests and need different
+/// signals.
+///
+/// `avatar_path` is deliberately absent. The object key belongs to the avatar
+/// endpoints, so a client cannot point its account at an object it does not own.
 pub struct UpdateAccountRequest {
     pub name: Option<String>,
     pub bio: Option<String>,
-    pub avatar_path: Option<String>,
+    pub username: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
 }
 
 impl From<UpdateAccountRequest> for UpdateAccount {
@@ -15,7 +25,9 @@ impl From<UpdateAccountRequest> for UpdateAccount {
         Self {
             name: value.name,
             bio: value.bio,
-            avatar_path: value.avatar_path,
+            username: value.username,
+            email: value.email,
+            phone: value.phone,
         }
     }
 }

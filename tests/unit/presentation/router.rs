@@ -25,7 +25,7 @@ use pas_hq_app::{
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
             misc::CreateAppContext,
-            profile::{ChangePassword, ManageAccount, ManageOwnApiKey},
+            profile::{ChangePassword, ManageAccount, ManageAvatar, ManageOwnApiKey},
         },
     },
     presentation::http::{Dependencies, router},
@@ -171,6 +171,7 @@ stub_usecase!(StubRole);
 stub_usecase!(StubPermission);
 stub_usecase!(StubUser);
 stub_usecase!(StubAccount);
+stub_usecase!(StubAvatar);
 stub_usecase!(StubPassword);
 stub_usecase!(StubProduct);
 stub_usecase!(StubVariant);
@@ -313,14 +314,30 @@ impl ManageAccount for StubAccount {
     fn get_account<'a>(
         &'a self,
         _: &'a AppContext,
-    ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::User> {
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::profile::account::AccountDetail> {
         unreachable_repository()
     }
     fn update_account<'a>(
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::profile::account::UpdateAccount,
-    ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::User> {
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::profile::account::AccountDetail> {
+        unreachable_repository()
+    }
+}
+
+impl ManageAvatar for StubAvatar {
+    fn upload_avatar<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::profile::avatar::UploadAvatar,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::profile::avatar::AvatarResult> {
+        unreachable_repository()
+    }
+    fn remove_avatar<'a>(&'a self, _: &'a AppContext) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+    fn read_avatar_url<'a>(&'a self, _: &'a AppContext) -> UsecaseFuture<'a, Option<String>> {
         unreachable_repository()
     }
 }
@@ -715,6 +732,7 @@ pub(crate) fn stub_dependencies() -> Dependencies {
         manage_permission: Arc::new(StubPermission),
         manage_user: Arc::new(StubUser),
         manage_account: Arc::new(StubAccount),
+        manage_avatar: Arc::new(StubAvatar),
         change_password: Arc::new(StubPassword),
         manage_product: Arc::new(StubProduct),
         manage_variant: Arc::new(StubVariant),

@@ -8,8 +8,8 @@ use crate::domain::{
 };
 
 use super::shared::{
-    DESCRIPTION_MAX_CHARS, NAME_MAX_CHARS, NAME_MIN_CHARS, SLUG_MAX_CHARS, SLUG_MIN_CHARS,
-    SLUG_PATTERN, reject,
+    DESCRIPTION_MAX_CHARS, NAME_MAX_CHARS, NAME_MIN_CHARS, PERMISSION_SLUG_PATTERN, SLUG_MAX_CHARS,
+    SLUG_MIN_CHARS, reject,
 };
 
 /// Field rules for permission identities.
@@ -22,7 +22,8 @@ impl RegexPermissionValidator {
     pub fn new(logger: Arc<dyn Logger>) -> Self {
         Self {
             logger,
-            slug_pattern: Regex::new(SLUG_PATTERN).expect("slug pattern is valid"),
+            slug_pattern: Regex::new(PERMISSION_SLUG_PATTERN)
+                .expect("permission slug pattern is valid"),
         }
     }
 }

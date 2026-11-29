@@ -4,7 +4,14 @@ use crate::domain::{
 };
 
 pub(crate) const USERNAME_PATTERN: &str = r"\A[A-Za-z0-9._-]+\z";
-pub(crate) const SLUG_PATTERN: &str = r"\A[a-z0-9]+(?:-[a-z0-9]+)*\z";
+/// A role slug: lowercase words joined by single hyphens, starting with a letter.
+pub(crate) const SLUG_PATTERN: &str = r"\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z";
+/// A permission slug: `resource:action`, each half a lowercase word.
+///
+/// Permissions address an operation rather than name an entity, so they are
+/// namespaced by the resource they act on. The role pattern would reject every
+/// slug the seed catalog and the application's own constants use.
+pub(crate) const PERMISSION_SLUG_PATTERN: &str = r"\A[a-z][a-z0-9_]*:[a-z][a-z0-9_]*\z";
 
 pub(crate) const USERNAME_MIN_BYTES: usize = 3;
 pub(crate) const USERNAME_MAX_BYTES: usize = 32;

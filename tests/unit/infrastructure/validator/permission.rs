@@ -21,7 +21,11 @@ fn valid_permission_fields_are_accepted_without_logging() {
     let (logger, validator) = validator();
     let context = context();
 
-    assert_eq!(validator.slug(&context, "user-get"), Ok(()));
+    assert_eq!(validator.slug(&context, "user:get"), Ok(()));
+    assert_eq!(
+        validator.slug(&context, "product_variant:archive_all"),
+        Ok(())
+    );
     assert_eq!(validator.name(&context, "Get user"), Ok(()));
     assert_eq!(validator.description(&context, ""), Ok(()));
     assert!(logger.records().is_empty());
@@ -42,6 +46,11 @@ fn permission_field_rules_are_enforced() {
     );
     assert_eq!(
         validator.slug(&context, "User_Get"),
+        Err(ValidatorError::PermissionSlugInvalid)
+    );
+    // The role pattern: a permission slug names an operation, not an entity.
+    assert_eq!(
+        validator.slug(&context, "user-get"),
         Err(ValidatorError::PermissionSlugInvalid)
     );
     assert_eq!(

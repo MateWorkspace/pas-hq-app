@@ -17,7 +17,7 @@ pub(crate) fn create_permission_error(error: UsecaseError) -> ApiError {
         ),
         UsecaseError::Validation(ValidatorError::PermissionSlugInvalid) => ApiError::bad_request(
             "PERMISSION_SLUG_INVALID",
-            "The permission slug may only contain lowercase letters, digits, and single hyphens.",
+            "The permission slug must read resource:action, using lowercase letters, digits, and underscores.",
         ),
         UsecaseError::Validation(ValidatorError::PermissionNameTooShort) => ApiError::bad_request(
             "PERMISSION_NAME_TOO_SHORT",

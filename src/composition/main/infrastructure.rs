@@ -1,11 +1,11 @@
-use std::{error::Error, fmt, sync::Arc};
+use std::sync::Arc;
 
 use sqlx::PgPool;
 
 use crate::{
     domain::{
         contracts::{
-            caching::{ApiKeyClaimsCache, Cache},
+            caching::ApiKeyClaimsCache,
             repository::{
                 ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
                 PermissionRepository, PriceRepository, ProductRepository, ProductSkuRepository,
@@ -21,14 +21,14 @@ use crate::{
         models::AppEnv,
     },
     infrastructure::{
-        caching::{CachedApiKeyClaims, MokaCache, RedisCache},
+        caching::CachedApiKeyClaims,
         repository::{
             CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
             PostgresLocation, PostgresPermission, PostgresPrice, PostgresProduct,
             PostgresProductSku, PostgresProductVariant, PostgresProductVariantSelection,
             PostgresRole, PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
-        storage::avatar::MinioAvatarStorage,
+        storage::avatar::{DisabledAvatarStorage, MinioAvatarStorage},
         validator::{
             RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
             RegexProductValidator, RegexRoleValidator, RegexUserValidator,
@@ -68,11 +68,17 @@ pub struct Infrastructure {
     pub user_validator: Arc<dyn UserValidator>,
 }
 
-pub async fn build(drivers: &Drivers, env: &AppEnv) -> Result<Infrastructure, InfrastructureError> {
+/// Compose every adapter over the driver's connections.
+///
+/// Infallible: a pool, a cache, and a bucket are opened by the driver, so nothing
+/// here can fail. That is why the driver owns them — a constructor that cannot
+/// fail is a constructor with nothing left to decide.
+pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let logger = drivers.logger.clone();
     let pool: PgPool = drivers.pool.clone();
 
-    let cache = cache_backend(env, logger.clone()).await?;
+    // The cache backend was selected and opened by the driver; infra only uses it.
+    let cache = drivers.cache.clone();
 
     // Auth and identity
     let roles: Arc<dyn RoleRepository> = Arc::new(PostgresRole::new(pool.clone(), logger.clone()));
@@ -119,14 +125,16 @@ pub async fn build(drivers: &Drivers, env: &AppEnv) -> Result<Infrastructure, In
     // Object storage is optional: unconfigured means avatars are off, not that the
     // service refuses to start. The disabled implementation answers `configured`
     // false so a usecase can say so plainly instead of surfacing a driver error.
-    let avatar_storage: Arc<dyn AvatarStorage> =
-        match MinioAvatarStorage::new(env, logger.clone()).await {
-            Ok(Some(storage)) => Arc::new(storage),
-            Ok(None) => Arc::new(DisabledAvatarStorage),
-            Err(error) => return Err(InfrastructureError::Storage(error)),
-        };
+    let avatar_storage: Arc<dyn AvatarStorage> = match &drivers.object_storage {
+        Some(storage) => Arc::new(MinioAvatarStorage::new(
+            storage.clone(),
+            env,
+            logger.clone(),
+        )),
+        None => Arc::new(DisabledAvatarStorage),
+    };
 
-    Ok(Infrastructure {
+    Infrastructure {
         pool,
         permission_guard_cache: role_permissions,
         api_key_cache,
@@ -150,90 +158,5 @@ pub async fn build(drivers: &Drivers, env: &AppEnv) -> Result<Infrastructure, In
         product_validator: Arc::new(RegexProductValidator::new(logger.clone())),
         role_validator: Arc::new(RegexRoleValidator::new(logger.clone())),
         user_validator: Arc::new(RegexUserValidator::new(logger)),
-    })
-}
-
-async fn cache_backend(
-    env: &AppEnv,
-    logger: Arc<dyn crate::domain::contracts::utility::Logger>,
-) -> Result<Arc<dyn Cache>, InfrastructureError> {
-    match env.cache_backend {
-        crate::domain::models::CacheBackend::Moka => Ok(Arc::new(MokaCache::new(
-            env.cache_max_capacity,
-            env.cache_individual_ttl,
-            env.cache_list_ttl,
-        ))),
-        crate::domain::models::CacheBackend::Redis => Ok(Arc::new(
-            RedisCache::new(
-                &env.redis_url,
-                env.cache_individual_ttl,
-                env.cache_list_ttl,
-                logger,
-            )
-            .await
-            .map_err(InfrastructureError::Cache)?,
-        )),
-    }
-}
-
-/// Stands in when object storage is not configured.
-///
-/// Every operation reports `NotConfigured`, which the presentation layer turns into
-/// a clear "avatars are not available" rather than a 500 that reads like an outage.
-struct DisabledAvatarStorage;
-
-impl AvatarStorage for DisabledAvatarStorage {
-    fn configured(&self) -> bool {
-        false
-    }
-
-    fn store<'a>(
-        &'a self,
-        _: &'a crate::domain::models::AppContext,
-        _: &'a str,
-        _: Vec<u8>,
-        _: &'a str,
-    ) -> crate::domain::contracts::storage::StorageFuture<'a, ()> {
-        Box::pin(async { Err(crate::domain::models::StorageError::NotConfigured) })
-    }
-
-    fn remove<'a>(
-        &'a self,
-        _: &'a crate::domain::models::AppContext,
-        _: &'a str,
-    ) -> crate::domain::contracts::storage::StorageFuture<'a, ()> {
-        Box::pin(async { Err(crate::domain::models::StorageError::NotConfigured) })
-    }
-
-    fn presigned_url<'a>(
-        &'a self,
-        _: &'a crate::domain::models::AppContext,
-        _: &'a str,
-    ) -> crate::domain::contracts::storage::StorageFuture<'a, String> {
-        Box::pin(async { Err(crate::domain::models::StorageError::NotConfigured) })
-    }
-}
-
-#[derive(Debug)]
-pub enum InfrastructureError {
-    Cache(redis::RedisError),
-    Storage(crate::domain::models::StorageError),
-}
-
-impl fmt::Display for InfrastructureError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Cache(_) => formatter.write_str("could not initialize the Redis cache"),
-            Self::Storage(_) => formatter.write_str("could not initialize object storage"),
-        }
-    }
-}
-
-impl Error for InfrastructureError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Cache(source) => Some(source),
-            Self::Storage(source) => Some(source),
-        }
     }
 }

@@ -1,5 +1,5 @@
 mod application;
-mod driver;
+pub(crate) mod driver;
 mod infrastructure;
 mod launcher;
 mod presentation;

@@ -358,12 +358,13 @@ use. It mirrors `domain/contracts/validator/`.
 
 **Object storage** — `storage/avatar/`:
 
-- `MinioAvatarStorage` holds **two SDK clients and they are not
-  interchangeable**. Writes and deletes go through `PASHQ_MINIO_URI` over the
+- `MinioAvatarStorage` is handed **two SDK clients by the driver, and they are
+  not interchangeable**. Writes and deletes go through `PASHQ_MINIO_URI` over the
   private network; only read URLs are signed, against `PASHQ_MINIO_BASE_URL`.
   Signing a write would route every upload through the public gateway for no
   benefit, and signing against the private endpoint produces a URL no browser can
-  reach.
+  reach. The adapter chooses what to ask a client for; it never resolves an
+  endpoint or a credential.
 - A presigned URL cannot survive a path rewrite. A signature covers the path and
   `Host`, so the reader must request exactly what was signed: the gateway strips
   the base path rather than the app omitting it. `minio_base_prefix` is applied to
@@ -571,9 +572,12 @@ seven focused files, wired strictly in order:
 
 ```
 driver.rs          stdout WriterLogger; PgPool from AppEnv (PgConnectOptions,
-                   application_name from CARGO_PKG_NAME, statement logging off)
-infrastructure.rs  cache backend (Moka or Redis), every Postgres* repository,
-                   CachedRolePermission, CachedApiKeyClaims, all validators
+                   application_name from CARGO_PKG_NAME, statement logging off);
+                   the cache backend (Moka or Redis); both object-storage SDK
+                   clients
+infrastructure.rs  every Postgres* repository, CachedRolePermission,
+                   CachedApiKeyClaims, the avatar store over the driver's client,
+                   all validators
 application.rs     every usecase implementation, in dependency order
 presentation.rs    the Router, from filled http::Dependencies
 launcher.rs        driver -> infrastructure -> application -> presentation

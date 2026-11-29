@@ -28,9 +28,7 @@ async fn wire(
     app_info: AppInfo,
     drivers: &driver::Drivers,
 ) -> Result<Wiring, LaunchError> {
-    let infrastructure = infrastructure::build(drivers, env)
-        .await
-        .map_err(|error| LaunchError::Cache(Box::new(error)))?;
+    let infrastructure = infrastructure::build(drivers, env);
     let application = application::build(infrastructure, drivers.logger.clone(), env);
     let presentation = presentation::build(&application, app_info);
 

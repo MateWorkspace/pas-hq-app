@@ -1,30 +1,32 @@
 use std::sync::Arc;
 
-use aws_credential_types::Credentials;
-use aws_sdk_s3::{Client, config::Region, presigning::PresigningConfig};
+use aws_sdk_s3::{Client, presigning::PresigningConfig};
 
-use crate::domain::{
-    contracts::{storage::AvatarStorage, storage::StorageFuture, utility::Logger},
-    models::{AppContext, StorageError, app::AppEnv, logger::Meta},
+use crate::{
+    composition::main::driver::ObjectStorageClient,
+    domain::{
+        contracts::{storage::AvatarStorage, storage::StorageFuture, utility::Logger},
+        models::{AppContext, StorageError, app::AppEnv, logger::Meta},
+    },
 };
 
 /// User avatars in a MinIO bucket.
 ///
-/// **Two clients, deliberately, and they are not interchangeable.**
+/// The SDK clients arrive already built; the driver resolves endpoints and
+/// credentials, and this adapter only decides what to ask them for. That split is
+/// why the two clients exist and must not be collapsed:
 ///
 /// * `client` points at the private endpoint and does every write and delete.
 /// * `signer` points at the public base and only ever signs read URLs.
 ///
-/// A signature covers the request path and the `Host` it was made for, so the two
-/// must agree with what the reader will actually use. Signing against the private
-/// endpoint produces a URL no browser can reach; signing against the public base
-/// while writing through it would route every upload through the internet for no
-/// benefit. Keeping them separate is the whole point of the split.
+/// A signature covers the request path and the `Host` it was made for, so each must
+/// match what the reader will actually use. Signing against the private endpoint
+/// produces a URL no browser can reach; writing through the public base would route
+/// every upload through the internet for no benefit.
 ///
-/// `signer` is built from the base **without** its path prefix. The prefix is
+/// `signer` is configured from the base **without** its path prefix. The prefix is
 /// applied to the signed URL afterwards, because MinIO validates the path it
-/// receives — which is the path with the prefix stripped by the gateway. Putting
-/// the prefix into the endpoint would sign a path MinIO never sees.
+/// receives — the path its gateway strips the prefix down to.
 pub struct MinioAvatarStorage {
     client: Client,
     signer: Client,
@@ -36,49 +38,18 @@ pub struct MinioAvatarStorage {
 }
 
 impl MinioAvatarStorage {
-    /// Build the adapter, or `None` when object storage is not configured.
-    pub async fn new(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Option<Self>, StorageError> {
-        if !env.minio_enabled() {
-            return Ok(None);
-        }
-
-        let credentials = Credentials::new(
-            env.minio_access_key.clone(),
-            env.minio_secret_key.clone(),
-            None,
-            None,
-            "pas-hq-app",
-        );
-
-        let client = build_client(&env.minio_uri, &env.minio_region, &credentials);
-        let signer = build_client(&env.minio_base_url, &env.minio_region, &credentials);
-
-        Ok(Some(Self {
-            client,
-            signer,
+    /// Wrap the driver's clients with the naming this store uses.
+    pub fn new(storage: ObjectStorageClient, env: &AppEnv, logger: Arc<dyn Logger>) -> Self {
+        Self {
+            client: storage.client,
+            signer: storage.signer,
             bucket: env.minio_bucket.clone(),
             base_prefix: env.minio_base_prefix.clone(),
             avatar_prefix: env.minio_avatar_prefix.clone(),
             presign_ttl: env.minio_presign_ttl,
             logger,
-        }))
+        }
     }
-}
-
-/// One SDK client pointed at `endpoint`, with path-style addressing.
-///
-/// MinIO serves buckets as path segments (`host/bucket/key`), so virtual-hosted
-/// addressing would produce `bucket.host/key` and fail DNS.
-fn build_client(endpoint: &str, region: &str, credentials: &Credentials) -> Client {
-    let config = aws_sdk_s3::Config::builder()
-        .behavior_version_latest()
-        .region(Region::new(region.to_owned()))
-        .credentials_provider(credentials.clone())
-        .endpoint_url(endpoint)
-        .force_path_style(true)
-        .build();
-
-    Client::from_conf(config)
 }
 
 impl AvatarStorage for MinioAvatarStorage {

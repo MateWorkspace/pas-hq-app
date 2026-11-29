@@ -150,6 +150,12 @@ Current seeds:
 - `20261129000002_seed_user_reset_password` adds `user:reset_password` and
   grants it to the seeded `super` role.
 
+Define new permission slugs and their group membership in
+`src/application/shared/permissions.rs`, then provision the corresponding
+records and grants in a new seed. The permission catalog endpoints are read-only.
+`GET /v1/permissions/grouped` uses the compiled groups for membership and order
+and reads their IDs from the database for role grants.
+
 ## Code Architecture and Conventions
 
 ### Clean Architecture Layout
@@ -492,7 +498,8 @@ GET    /roles                        POST   /roles
 PATCH  /roles/{id}                   DELETE /roles/{id}
 GET    /roles/{id}/permissions       POST   /roles/{id}/permissions
 DELETE /roles/{id}/permissions/{permission_id}
-GET    /permissions                  POST   /permissions
+GET    /permissions
+GET    /permissions/grouped
 GET    /users                        POST   /users
 GET    /users/{id}                   PATCH  /users/{id}
 DELETE /users/{id}

@@ -1,6 +1,6 @@
 use sqlx::{Postgres, QueryBuilder};
 
-use crate::domain::contracts::repository::permission::{CreateArgs, ListArgs};
+use crate::domain::contracts::repository::permission::ListArgs;
 
 use super::super::shared::query::{push_name_contains, push_pagination};
 
@@ -9,18 +9,6 @@ const COLUMNS: &str = "id, slug, name, description, created_at";
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
     query.push(COLUMNS).push(" FROM permissions");
-    query
-}
-
-pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
-    let mut query = QueryBuilder::new("INSERT INTO permissions (slug, name, description) VALUES (");
-    {
-        let mut values = query.separated(", ");
-        values.push_bind(input.slug.clone());
-        values.push_bind(input.name.clone());
-        values.push_bind(input.description.clone());
-    }
-    query.push(") RETURNING ").push(COLUMNS);
     query
 }
 
@@ -52,6 +40,12 @@ pub(super) fn list(filter: &ListArgs) -> QueryBuilder<Postgres> {
     push_filters(&mut query, filter);
     query.push(" ORDER BY name ASC, id ASC");
     push_pagination(&mut query, filter.pagination);
+    query
+}
+
+pub(super) fn list_by_slugs(slugs: Vec<String>) -> QueryBuilder<Postgres> {
+    let mut query = select();
+    query.push(" WHERE slug = ANY(").push_bind(slugs).push(")");
     query
 }
 

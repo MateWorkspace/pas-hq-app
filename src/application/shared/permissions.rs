@@ -8,7 +8,6 @@ pub(crate) const ROLE_DELETE: &str = "role:delete";
 pub(crate) const ROLE_LIST: &str = "role:list";
 pub(crate) const ROLE_GRANT: &str = "role:grant";
 
-pub(crate) const PERMISSION_CREATE: &str = "permission:create";
 pub(crate) const PERMISSION_LIST: &str = "permission:list";
 
 pub(crate) const USER_CREATE: &str = "user:create";
@@ -52,3 +51,58 @@ pub(crate) const LOCATION_UPDATE: &str = "location:update";
 pub(crate) const LOCATION_DELETE: &str = "location:delete";
 pub(crate) const LOCATION_LIST: &str = "location:list";
 pub(crate) const LOCATION_GET: &str = "location:get";
+
+pub(crate) const USER_GROUP: &[&str] = &[
+    USER_CREATE,
+    USER_DELETE,
+    USER_GET,
+    USER_LIST,
+    USER_RESET_PASSWORD,
+    USER_UPDATE,
+];
+pub(crate) const ROLE_GROUP: &[&str] =
+    &[ROLE_CREATE, ROLE_DELETE, ROLE_GRANT, ROLE_LIST, ROLE_UPDATE];
+pub(crate) const PERMISSION_GROUP: &[&str] = &[PERMISSION_LIST];
+pub(crate) const APIKEY_GROUP: &[&str] = &[
+    APIKEY_CREATE,
+    APIKEY_DELETE,
+    APIKEY_LIST,
+    APIKEY_ROTATE,
+    APIKEY_UPDATE,
+];
+pub(crate) const PRODUCT_GROUP: &[&str] = &[
+    PRODUCT_CREATE,
+    PRODUCT_DELETE,
+    PRODUCT_GET,
+    PRODUCT_LIST,
+    PRODUCT_UPDATE,
+];
+pub(crate) const SKU_GROUP: &[&str] = &[SKU_DELETE, SKU_LIST, SKU_REGENERATE, SKU_UPDATE];
+pub(crate) const VARIANT_GROUP: &[&str] = &[VARIANT_MANAGE];
+pub(crate) const SELECTION_GROUP: &[&str] = &[SELECTION_MANAGE];
+pub(crate) const PRICE_GROUP: &[&str] = &[PRICE_LIST, PRICE_REMOVE, PRICE_SET];
+pub(crate) const STOCK_GROUP: &[&str] = &[STOCK_ADJUST, STOCK_LIST];
+pub(crate) const MOVEMENT_GROUP: &[&str] = &[MOVEMENT_LIST, MOVEMENT_TRANSFER];
+pub(crate) const LOCATION_GROUP: &[&str] = &[
+    LOCATION_CREATE,
+    LOCATION_DELETE,
+    LOCATION_GET,
+    LOCATION_LIST,
+    LOCATION_UPDATE,
+];
+
+/// Resource keys, display labels, and ordered slugs for the compiled catalog.
+pub(crate) const PERMISSION_GROUPS: &[(&str, &str, &[&str])] = &[
+    ("user", "User", USER_GROUP),
+    ("role", "Role", ROLE_GROUP),
+    ("permission", "Permission", PERMISSION_GROUP),
+    ("apikey", "API key", APIKEY_GROUP),
+    ("product", "Product", PRODUCT_GROUP),
+    ("sku", "SKU", SKU_GROUP),
+    ("variant", "Variant", VARIANT_GROUP),
+    ("selection", "Selection", SELECTION_GROUP),
+    ("price", "Price", PRICE_GROUP),
+    ("stock", "Stock", STOCK_GROUP),
+    ("movement", "Movement", MOVEMENT_GROUP),
+    ("location", "Location", LOCATION_GROUP),
+];

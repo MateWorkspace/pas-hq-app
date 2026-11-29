@@ -8,17 +8,8 @@ use crate::domain::usecases::PageSlice;
 
 /// Persistence for authorization actions.
 ///
-/// Permissions are created only; the slug is unique and never reused. A duplicate
-/// slug is reported as `PERMISSION_SLUG_CONFLICT`; a missing permission is
-/// reported as `PERMISSION_NOT_FOUND`.
+/// The slug is unique and stays stable for role grants.
 pub trait PermissionRepository: Send + Sync {
-    fn create<'a>(
-        &'a self,
-        context: &'a AppContext,
-        executor: Option<&'a mut dyn DbExecutor>,
-        input: CreateArgs,
-    ) -> RepositoryFuture<'a, Permission>;
-
     fn find_by_id<'a>(
         &'a self,
         context: &'a AppContext,
@@ -39,13 +30,13 @@ pub trait PermissionRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         filter: ListArgs,
     ) -> RepositoryFuture<'a, PageSlice<Permission>>;
-}
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CreateArgs {
-    pub slug: String,
-    pub name: String,
-    pub description: String,
+    fn list_by_slugs<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        slugs: Vec<String>,
+    ) -> RepositoryFuture<'a, Vec<Permission>>;
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

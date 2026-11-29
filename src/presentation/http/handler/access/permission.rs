@@ -2,11 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{
-        Query, State,
-        rejection::{JsonRejection, QueryRejection},
-    },
-    http::StatusCode,
+    extract::{Query, State, rejection::QueryRejection},
     response::IntoResponse,
     routing::get,
 };
@@ -15,40 +11,36 @@ use crate::presentation::http::{
     Dependencies,
     dto::{
         request::access::user::ListPermissionsQuery,
-        response::{access::PermissionListResponse, error::ApiError, page::PageResponse},
+        response::{
+            access::{PermissionGroupListResponse, PermissionListResponse, permission_group},
+            error::ApiError,
+            page::PageResponse,
+        },
     },
     middleware::RequestContext,
 };
 
-use super::permission_errmap::{create_permission_error, list_permissions_error};
+use super::permission_errmap::{list_grouped_permissions_error, list_permissions_error};
 
 pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new().route(
-        "/v1/permissions",
-        get(list_permissions).post(create_permission),
-    )
+    Router::new()
+        .route("/v1/permissions", get(list_permissions))
+        .route("/v1/permissions/grouped", get(list_grouped_permissions))
 }
 
-async fn create_permission(
+async fn list_grouped_permissions(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
-    payload: Result<
-        Json<crate::presentation::http::dto::request::access::user::CreatePermissionRequest>,
-        JsonRejection,
-    >,
-) -> Result<impl IntoResponse, ApiError> {
-    let Json(request) = payload?;
-
-    let permission = dependencies
+) -> Result<Json<PermissionGroupListResponse>, ApiError> {
+    let groups = dependencies
         .manage_permission
-        .create_permission(&context, request.into())
+        .list_grouped_permissions(&context)
         .await
-        .map_err(create_permission_error)?;
+        .map_err(list_grouped_permissions_error)?;
 
-    Ok((
-        StatusCode::CREATED,
-        Json(crate::presentation::http::dto::response::access::permission(permission)),
-    ))
+    Ok(Json(PermissionGroupListResponse {
+        data: groups.into_iter().map(permission_group).collect(),
+    }))
 }
 
 async fn list_permissions(

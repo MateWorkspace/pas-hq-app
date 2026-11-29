@@ -1,6 +1,9 @@
 use serde::Serialize;
 
-use crate::domain::models::entity::{Role, User};
+use crate::domain::{
+    models::entity::{Role, User},
+    usecases::access::permission::PermissionGroup,
+};
 
 use super::{model::AuditResponse, page::PageResponse};
 
@@ -40,6 +43,25 @@ pub struct PermissionListResponse {
     pub page: PageResponse,
 }
 
+#[derive(Serialize)]
+pub struct PermissionGroupListResponse {
+    pub data: Vec<PermissionGroupResponse>,
+}
+
+#[derive(Serialize)]
+pub struct PermissionGroupResponse {
+    pub resource: String,
+    pub label: String,
+    pub permissions: Vec<GroupedPermissionResponse>,
+}
+
+#[derive(Serialize)]
+pub struct GroupedPermissionResponse {
+    #[serde(flatten)]
+    pub permission: PermissionResponse,
+    pub action: String,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct UserResponse {
     pub id: i64,
@@ -76,6 +98,21 @@ pub(crate) fn permission(value: crate::domain::models::entity::Permission) -> Pe
         name: value.name,
         description: value.description,
         created_at: value.created_at.to_rfc3339(),
+    }
+}
+
+pub(crate) fn permission_group(group: PermissionGroup) -> PermissionGroupResponse {
+    PermissionGroupResponse {
+        resource: group.resource,
+        label: group.label,
+        permissions: group
+            .permissions
+            .into_iter()
+            .map(|entry| GroupedPermissionResponse {
+                permission: permission(entry.permission),
+                action: entry.action,
+            })
+            .collect(),
     }
 }
 

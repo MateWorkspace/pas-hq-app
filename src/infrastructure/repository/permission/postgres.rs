@@ -7,7 +7,7 @@ use crate::{
         contracts::{
             repository::{
                 RepositoryFuture,
-                permission::{CreateArgs, ListArgs, PermissionRepository},
+                permission::{ListArgs, PermissionRepository},
             },
             utility::{DbExecutor, Logger},
         },
@@ -38,34 +38,6 @@ impl PostgresPermission {
 }
 
 impl PermissionRepository for PostgresPermission {
-    fn create<'a>(
-        &'a self,
-        context: &'a AppContext,
-        executor: Option<&'a mut dyn DbExecutor>,
-        input: CreateArgs,
-    ) -> RepositoryFuture<'a, Permission> {
-        Box::pin(async move {
-            let mut pool_executor = PoolExecutor::new(self.database.clone());
-            let executor = match executor {
-                Some(executor) => &mut *executor,
-                None => &mut pool_executor,
-            };
-            let result: Result<Permission, OperationError> = async {
-                let mut query = query::create(&input);
-                let row = executor.fetch_one(query.build()).await?;
-                Ok(scan::permission::decode(&row)?)
-            }
-            .await;
-            finish(
-                self.logger.as_ref(),
-                context,
-                "repository/permission/create",
-                result,
-                || RepositoryError::PermissionNotFound,
-            )
-        })
-    }
-
     fn find_by_id<'a>(
         &'a self,
         context: &'a AppContext,
@@ -154,6 +126,38 @@ impl PermissionRepository for PostgresPermission {
                 self.logger.as_ref(),
                 context,
                 "repository/permission/list",
+                result,
+                || RepositoryError::PermissionNotFound,
+            )
+        })
+    }
+
+    fn list_by_slugs<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        slugs: Vec<String>,
+    ) -> RepositoryFuture<'a, Vec<Permission>> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<Vec<Permission>, OperationError> = async {
+                let mut query = query::list_by_slugs(slugs);
+                let rows = executor.fetch_all(query.build()).await?;
+                let permissions = rows
+                    .iter()
+                    .map(scan::permission::decode)
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(permissions)
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/permission/list_by_slugs",
                 result,
                 || RepositoryError::PermissionNotFound,
             )

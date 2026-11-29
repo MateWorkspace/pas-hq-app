@@ -112,7 +112,6 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     let manage_permission: Arc<dyn ManagePermission> = Arc::new(PermissionManagement::new(
         infrastructure.permissions.clone(),
         permission_guard.clone(),
-        infrastructure.permission_validator.clone(),
         logger.clone(),
     ));
 

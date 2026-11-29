@@ -13,8 +13,8 @@ use crate::{
                 RolePermissionRepository, RoleRepository, StockMovementRepository, UserRepository,
             },
             validator::{
-                ApiKeyValidator, AuthValidator, LocationValidator, PermissionValidator,
-                ProductValidator, RoleValidator, UserValidator,
+                ApiKeyValidator, AuthValidator, LocationValidator, ProductValidator, RoleValidator,
+                UserValidator,
             },
         },
         models::AppEnv,
@@ -29,8 +29,7 @@ use crate::{
         },
         validator::{
             RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
-            RegexPermissionValidator, RegexProductValidator, RegexRoleValidator,
-            RegexUserValidator,
+            RegexProductValidator, RegexRoleValidator, RegexUserValidator,
         },
     },
 };
@@ -61,7 +60,6 @@ pub struct Infrastructure {
     pub api_key_validator: Arc<dyn ApiKeyValidator>,
     pub auth_validator: Arc<dyn AuthValidator>,
     pub location_validator: Arc<dyn LocationValidator>,
-    pub permission_validator: Arc<dyn PermissionValidator>,
     pub product_validator: Arc<dyn ProductValidator>,
     pub role_validator: Arc<dyn RoleValidator>,
     pub user_validator: Arc<dyn UserValidator>,
@@ -135,7 +133,6 @@ pub async fn build(drivers: &Drivers, env: &AppEnv) -> Result<Infrastructure, In
         api_key_validator: Arc::new(RegexApiKeyValidator::new(logger.clone())),
         auth_validator: Arc::new(RegexAuthValidator::new(logger.clone())),
         location_validator: Arc::new(RegexLocationValidator::new(logger.clone())),
-        permission_validator: Arc::new(RegexPermissionValidator::new(logger.clone())),
         product_validator: Arc::new(RegexProductValidator::new(logger.clone())),
         role_validator: Arc::new(RegexRoleValidator::new(logger.clone())),
         user_validator: Arc::new(RegexUserValidator::new(logger)),

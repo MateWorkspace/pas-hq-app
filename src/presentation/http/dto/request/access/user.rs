@@ -1,28 +1,9 @@
 use serde::Deserialize;
 
 use crate::domain::usecases::access::{
-    permission::{CreatePermission, ListPermissions},
+    permission::ListPermissions,
     user::{CreateUser, ListUsers, UpdateUser},
 };
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CreatePermissionRequest {
-    pub slug: String,
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-}
-
-impl From<CreatePermissionRequest> for CreatePermission {
-    fn from(value: CreatePermissionRequest) -> Self {
-        Self {
-            slug: value.slug,
-            name: value.name,
-            description: value.description,
-        }
-    }
-}
 
 /// List filter with paging.
 ///

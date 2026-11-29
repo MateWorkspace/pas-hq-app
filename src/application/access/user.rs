@@ -2,13 +2,16 @@ use std::sync::Arc;
 
 use crate::{
     application::shared::permissions::{
-        USER_CREATE, USER_DELETE, USER_GET, USER_LIST, USER_UPDATE,
+        USER_CREATE, USER_DELETE, USER_GET, USER_LIST, USER_RESET_PASSWORD, USER_UPDATE,
     },
     domain::{
         contracts::{
             repository::{
                 Pagination,
-                base_auth::{BaseAuthRepository, CreateArgs as BaseAuthCreateArgs},
+                base_auth::{
+                    BaseAuthRepository, CreateArgs as BaseAuthCreateArgs,
+                    UpdateArgs as BaseAuthUpdateArgs,
+                },
                 user::{CreateArgs, ListArgs, UpdateArgs, UserRepository},
             },
             utility::{Logger, Password},
@@ -358,6 +361,65 @@ impl ManageUser for UserManagement {
                 }
                 Err(error) => {
                     self.log_usecase_error(context, "application/access/user/delete", &error);
+                    Err(error)
+                }
+            }
+        })
+    }
+
+    fn reset_password<'a>(
+        &'a self,
+        context: &'a AppContext,
+        id: i64,
+        new_password: String,
+    ) -> UsecaseFuture<'a, ()> {
+        Box::pin(async move {
+            const TAG: &str = "application/access/user/reset_password";
+            self.permission_guard
+                .require(context, &[USER_RESET_PASSWORD])
+                .await?;
+
+            let result = async {
+                self.auth_validator.password(context, &new_password)?;
+                let auth = self
+                    .base_auths
+                    .find_by_user_id(context, None, id)
+                    .await?
+                    .ok_or(RepositoryError::BaseAuthNotFound)?;
+                let password_hash = self.password.hash(&new_password)?;
+
+                self.base_auths
+                    .update(
+                        context,
+                        None,
+                        auth.id,
+                        BaseAuthUpdateArgs {
+                            username: None,
+                            password_hash: Some(password_hash),
+                            email: None,
+                            phone: None,
+                            is_email_verified: None,
+                            is_phone_verified: None,
+                            updated_by: context.actor_id(),
+                        },
+                    )
+                    .await?;
+                Ok::<_, UsecaseError>(())
+            }
+            .await;
+
+            match result {
+                Ok(()) => {
+                    self.logger.warn(
+                        context,
+                        TAG,
+                        "user password reset",
+                        Some(&Meta::from([("user_id".into(), id.into())])),
+                    );
+                    Ok(())
+                }
+                Err(error) => {
+                    self.log_usecase_error(context, TAG, &error);
                     Err(error)
                 }
             }

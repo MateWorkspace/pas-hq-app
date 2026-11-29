@@ -22,6 +22,13 @@ pub trait ManageUser: Send + Sync {
 
     fn delete_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, ()>;
 
+    fn reset_password<'a>(
+        &'a self,
+        context: &'a AppContext,
+        id: i64,
+        new_password: String,
+    ) -> UsecaseFuture<'a, ()>;
+
     fn list_users<'a>(
         &'a self,
         context: &'a AppContext,

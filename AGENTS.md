@@ -147,6 +147,8 @@ Current seeds:
   accounts. Each uses an independently salted bcrypt hash. The deployment
   password is documented in the file header and **must be changed immediately
   after deployment**.
+- `20261129000002_seed_user_reset_password` adds `user:reset_password` and
+  grants it to the seeded `super` role.
 
 ## Code Architecture and Conventions
 
@@ -494,6 +496,7 @@ GET    /permissions                  POST   /permissions
 GET    /users                        POST   /users
 GET    /users/{id}                   PATCH  /users/{id}
 DELETE /users/{id}
+PUT    /users/{id}/password          (requires user:reset_password)
 GET    /users/{id}/api-keys
 GET    /api-keys                     POST   /api-keys
 PATCH  /api-keys/{id}                DELETE /api-keys/{id}

@@ -16,6 +16,7 @@ pub(crate) const USER_UPDATE: &str = "user:update";
 pub(crate) const USER_DELETE: &str = "user:delete";
 pub(crate) const USER_LIST: &str = "user:list";
 pub(crate) const USER_GET: &str = "user:get";
+pub(crate) const USER_RESET_PASSWORD: &str = "user:reset_password";
 
 pub(crate) const PRODUCT_CREATE: &str = "product:create";
 pub(crate) const PRODUCT_UPDATE: &str = "product:update";

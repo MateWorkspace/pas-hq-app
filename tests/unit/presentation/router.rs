@@ -282,6 +282,16 @@ impl ManageUser for StubUser {
     fn delete_user<'a>(&'a self, _: &'a AppContext, _: i64) -> UsecaseFuture<'a, ()> {
         unreachable_repository()
     }
+    fn reset_password<'a>(
+        &'a self,
+        _: &'a AppContext,
+        id: i64,
+        new_password: String,
+    ) -> UsecaseFuture<'a, ()> {
+        assert_eq!(id, 42);
+        assert_eq!(new_password, "NewExample1!");
+        Box::pin(async { Ok(()) })
+    }
     fn list_users<'a>(
         &'a self,
         _: &'a AppContext,
@@ -810,6 +820,51 @@ async fn a_bearer_token_takes_precedence_over_an_api_key() {
         .unwrap();
 
     assert_ne!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn user_password_reset_requires_authentication() {
+    let response = stub_app()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/v1/users/42/password")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"new_password":"NewExample1!"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn user_password_reset_accepts_only_the_new_password() {
+    let app = stub_app();
+    for (body, expected) in [
+        (r#"{"new_password":"NewExample1!"}"#, StatusCode::NO_CONTENT),
+        (
+            r#"{"current_password":"OldExample1!","new_password":"NewExample1!"}"#,
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/v1/users/42/password")
+                    .header("authorization", "Bearer good-token")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), expected);
+    }
 }
 
 #[tokio::test]

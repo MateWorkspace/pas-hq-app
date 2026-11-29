@@ -1,7 +1,37 @@
 use crate::domain::models::{PasswordError, RepositoryError, UsecaseError, ValidatorError};
 use crate::presentation::http::dto::response::error::ApiError;
 
+fn password_validation_error(error: &UsecaseError) -> Option<ApiError> {
+    let (code, message) = match error {
+        UsecaseError::Validation(ValidatorError::PasswordTooShort) => {
+            ("PASSWORD_TOO_SHORT", "at least 8 characters")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordTooLong) => {
+            ("PASSWORD_TOO_LONG", "at most 72 characters")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordMissingUppercase) => {
+            ("PASSWORD_MISSING_UPPERCASE", "needs an uppercase letter")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordMissingLowercase) => {
+            ("PASSWORD_MISSING_LOWERCASE", "needs a lowercase letter")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordMissingDigit) => {
+            ("PASSWORD_MISSING_DIGIT", "needs a number")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordMissingSymbol) => {
+            ("PASSWORD_MISSING_SYMBOL", "needs a symbol")
+        }
+        _ => return None,
+    };
+
+    Some(ApiError::bad_request(code, message))
+}
+
 pub(crate) fn create_user_error(error: UsecaseError) -> ApiError {
+    if let Some(mapped) = password_validation_error(&error) {
+        return mapped;
+    }
+
     match error {
         UsecaseError::Forbidden => ApiError::forbidden(
             "PERMISSION_DENIED",
@@ -26,24 +56,6 @@ pub(crate) fn create_user_error(error: UsecaseError) -> ApiError {
             "USERNAME_INVALID",
             "letters, numbers, dots, dashes, underscores only",
         ),
-        UsecaseError::Validation(ValidatorError::PasswordTooShort) => {
-            ApiError::bad_request("PASSWORD_TOO_SHORT", "at least 8 characters")
-        }
-        UsecaseError::Validation(ValidatorError::PasswordTooLong) => {
-            ApiError::bad_request("PASSWORD_TOO_LONG", "at most 72 characters")
-        }
-        UsecaseError::Validation(ValidatorError::PasswordMissingUppercase) => {
-            ApiError::bad_request("PASSWORD_MISSING_UPPERCASE", "needs an uppercase letter")
-        }
-        UsecaseError::Validation(ValidatorError::PasswordMissingLowercase) => {
-            ApiError::bad_request("PASSWORD_MISSING_LOWERCASE", "needs a lowercase letter")
-        }
-        UsecaseError::Validation(ValidatorError::PasswordMissingDigit) => {
-            ApiError::bad_request("PASSWORD_MISSING_DIGIT", "needs a number")
-        }
-        UsecaseError::Validation(ValidatorError::PasswordMissingSymbol) => {
-            ApiError::bad_request("PASSWORD_MISSING_SYMBOL", "needs a symbol")
-        }
         UsecaseError::Repository(RepositoryError::UserRoleNotFound) => ApiError::not_found(
             "ROLE_NOT_FOUND",
             "The role you assigned to this user does not exist.",
@@ -160,6 +172,27 @@ pub(crate) fn get_user_error(error: UsecaseError) -> ApiError {
         other => ApiError::internal(
             "USER_READ_FAILED",
             format!("The user could not be read. ({})", other.code()),
+        ),
+    }
+}
+
+pub(crate) fn reset_password_error(error: UsecaseError) -> ApiError {
+    if let Some(mapped) = password_validation_error(&error) {
+        return mapped;
+    }
+
+    match error {
+        UsecaseError::Forbidden => ApiError::forbidden(
+            "PERMISSION_DENIED",
+            "You do not have permission to reset user passwords.",
+        ),
+        UsecaseError::Repository(RepositoryError::BaseAuthNotFound) => ApiError::not_found(
+            "CREDENTIALS_NOT_FOUND",
+            "This user has no password credentials.",
+        ),
+        _ => ApiError::internal(
+            "USER_PASSWORD_RESET_FAILED",
+            "The password could not be reset right now. Please try again.",
         ),
     }
 }

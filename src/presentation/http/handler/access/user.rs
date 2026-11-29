@@ -8,14 +8,16 @@ use axum::{
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::get,
+    routing::{get, put},
 };
 
 use crate::presentation::http::{
     Dependencies,
     dto::{
         request::{
-            access::user::{CreateUserRequest, ListUsersQuery, UpdateUserRequest},
+            access::user::{
+                CreateUserRequest, ListUsersQuery, ResetPasswordRequest, UpdateUserRequest,
+            },
             path::IdPath,
         },
         response::{access::UserListResponse, error::ApiError, page::PageResponse},
@@ -24,7 +26,8 @@ use crate::presentation::http::{
 };
 
 use super::user_errmap::{
-    create_user_error, delete_user_error, get_user_error, list_users_error, update_user_error,
+    create_user_error, delete_user_error, get_user_error, list_users_error, reset_password_error,
+    update_user_error,
 };
 
 pub(crate) fn routes() -> Router<Arc<Dependencies>> {
@@ -34,6 +37,7 @@ pub(crate) fn routes() -> Router<Arc<Dependencies>> {
             "/v1/users/{id}",
             get(get_user).patch(update_user).delete(delete_user),
         )
+        .route("/v1/users/{id}/password", put(reset_password))
 }
 
 async fn create_user(
@@ -91,6 +95,24 @@ async fn delete_user(
         .delete_user(&context, path.id)
         .await
         .map_err(delete_user_error)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn reset_password(
+    State(dependencies): State<Arc<Dependencies>>,
+    RequestContext(context): RequestContext,
+    path: Result<Path<IdPath>, PathRejection>,
+    payload: Result<Json<ResetPasswordRequest>, JsonRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    let Path(path) = path?;
+    let Json(request) = payload?;
+
+    dependencies
+        .manage_user
+        .reset_password(&context, path.id, request.new_password)
+        .await
+        .map_err(reset_password_error)?;
 
     Ok(StatusCode::NO_CONTENT)
 }

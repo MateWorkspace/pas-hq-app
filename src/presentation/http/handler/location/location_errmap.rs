@@ -7,19 +7,14 @@ pub(crate) fn create_location_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to create locations.",
         ),
-        UsecaseError::Validation(ValidatorError::LocationNameTooShort) => ApiError::bad_request(
-            "LOCATION_NAME_TOO_SHORT",
-            "The location name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::LocationNameTooLong) => ApiError::bad_request(
-            "LOCATION_NAME_TOO_LONG",
-            "The location name must be at most 100 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::LocationNameTooShort) => {
+            ApiError::bad_request("LOCATION_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::LocationNameTooLong) => {
+            ApiError::bad_request("LOCATION_NAME_TOO_LONG", "at most 100 characters")
+        }
         UsecaseError::Validation(ValidatorError::LocationDescriptionTooLong) => {
-            ApiError::bad_request(
-                "LOCATION_DESCRIPTION_TOO_LONG",
-                "The location description must be at most 500 characters long.",
-            )
+            ApiError::bad_request("LOCATION_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
         UsecaseError::Repository(RepositoryError::LocationNameConflict) => ApiError::conflict(
             "LOCATION_NAME_TAKEN",
@@ -42,19 +37,14 @@ pub(crate) fn update_location_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to update locations.",
         ),
-        UsecaseError::Validation(ValidatorError::LocationNameTooShort) => ApiError::bad_request(
-            "LOCATION_NAME_TOO_SHORT",
-            "The location name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::LocationNameTooLong) => ApiError::bad_request(
-            "LOCATION_NAME_TOO_LONG",
-            "The location name must be at most 100 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::LocationNameTooShort) => {
+            ApiError::bad_request("LOCATION_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::LocationNameTooLong) => {
+            ApiError::bad_request("LOCATION_NAME_TOO_LONG", "at most 100 characters")
+        }
         UsecaseError::Validation(ValidatorError::LocationDescriptionTooLong) => {
-            ApiError::bad_request(
-                "LOCATION_DESCRIPTION_TOO_LONG",
-                "The location description must be at most 500 characters long.",
-            )
+            ApiError::bad_request("LOCATION_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
         UsecaseError::Repository(RepositoryError::LocationNotFound) => ApiError::not_found(
             "LOCATION_NOT_FOUND",

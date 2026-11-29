@@ -7,30 +7,24 @@ pub(crate) fn create_role_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to create roles.",
         ),
-        UsecaseError::Validation(ValidatorError::RoleSlugTooShort) => ApiError::bad_request(
-            "ROLE_SLUG_TOO_SHORT",
-            "The role slug must be at least 2 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleSlugTooLong) => ApiError::bad_request(
-            "ROLE_SLUG_TOO_LONG",
-            "The role slug must be at most 64 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleSlugInvalid) => ApiError::bad_request(
-            "ROLE_SLUG_INVALID",
-            "The role slug may only contain lowercase letters, digits, and single hyphens.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleNameTooShort) => ApiError::bad_request(
-            "ROLE_NAME_TOO_SHORT",
-            "The role name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleNameTooLong) => ApiError::bad_request(
-            "ROLE_NAME_TOO_LONG",
-            "The role name must be at most 100 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleDescriptionTooLong) => ApiError::bad_request(
-            "ROLE_DESCRIPTION_TOO_LONG",
-            "The role description must be at most 500 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::RoleSlugTooShort) => {
+            ApiError::bad_request("ROLE_SLUG_TOO_SHORT", "at least 2 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleSlugTooLong) => {
+            ApiError::bad_request("ROLE_SLUG_TOO_LONG", "at most 64 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleSlugInvalid) => {
+            ApiError::bad_request("ROLE_SLUG_INVALID", "lowercase words with single dashes")
+        }
+        UsecaseError::Validation(ValidatorError::RoleNameTooShort) => {
+            ApiError::bad_request("ROLE_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleNameTooLong) => {
+            ApiError::bad_request("ROLE_NAME_TOO_LONG", "at most 100 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleDescriptionTooLong) => {
+            ApiError::bad_request("ROLE_DESCRIPTION_TOO_LONG", "at most 500 characters")
+        }
         UsecaseError::Repository(RepositoryError::RoleSlugConflict) => {
             ApiError::conflict("ROLE_SLUG_TAKEN", "Another role already uses this slug.")
         }
@@ -54,18 +48,15 @@ pub(crate) fn update_role_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to update roles.",
         ),
-        UsecaseError::Validation(ValidatorError::RoleNameTooShort) => ApiError::bad_request(
-            "ROLE_NAME_TOO_SHORT",
-            "The role name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleNameTooLong) => ApiError::bad_request(
-            "ROLE_NAME_TOO_LONG",
-            "The role name must be at most 100 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::RoleDescriptionTooLong) => ApiError::bad_request(
-            "ROLE_DESCRIPTION_TOO_LONG",
-            "The role description must be at most 500 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::RoleNameTooShort) => {
+            ApiError::bad_request("ROLE_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleNameTooLong) => {
+            ApiError::bad_request("ROLE_NAME_TOO_LONG", "at most 100 characters")
+        }
+        UsecaseError::Validation(ValidatorError::RoleDescriptionTooLong) => {
+            ApiError::bad_request("ROLE_DESCRIPTION_TOO_LONG", "at most 500 characters")
+        }
         UsecaseError::Repository(RepositoryError::RoleNotFound) => ApiError::not_found(
             "ROLE_NOT_FOUND",
             "The role you tried to update does not exist.",

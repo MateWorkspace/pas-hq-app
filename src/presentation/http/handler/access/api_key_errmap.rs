@@ -44,19 +44,14 @@ pub(crate) fn create_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to create API keys.",
         ),
-        UsecaseError::Validation(ValidatorError::ApiKeyNameTooShort) => ApiError::bad_request(
-            "API_KEY_NAME_TOO_SHORT",
-            "The API key name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::ApiKeyNameTooLong) => ApiError::bad_request(
-            "API_KEY_NAME_TOO_LONG",
-            "The API key name must be at most 100 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::ApiKeyNameTooShort) => {
+            ApiError::bad_request("API_KEY_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::ApiKeyNameTooLong) => {
+            ApiError::bad_request("API_KEY_NAME_TOO_LONG", "at most 100 characters")
+        }
         UsecaseError::Validation(ValidatorError::ApiKeyDescriptionTooLong) => {
-            ApiError::bad_request(
-                "API_KEY_DESCRIPTION_TOO_LONG",
-                "The API key description must be at most 500 characters long.",
-            )
+            ApiError::bad_request("API_KEY_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
         UsecaseError::Repository(RepositoryError::ApiKeyNameConflict) => ApiError::conflict(
             "API_KEY_NAME_TAKEN",

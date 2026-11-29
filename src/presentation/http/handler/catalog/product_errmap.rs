@@ -7,25 +7,17 @@ pub(crate) fn create_product_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to create products.",
         ),
-        UsecaseError::Validation(ValidatorError::ProductBrandInvalid) => ApiError::bad_request(
-            "PRODUCT_BRAND_REQUIRED",
-            "The product brand must be filled in.",
-        ),
-        UsecaseError::Validation(ValidatorError::ProductModelInvalid) => ApiError::bad_request(
-            "PRODUCT_MODEL_REQUIRED",
-            "The product model must be filled in.",
-        ),
+        UsecaseError::Validation(ValidatorError::ProductBrandInvalid) => {
+            ApiError::bad_request("PRODUCT_BRAND_REQUIRED", "required")
+        }
+        UsecaseError::Validation(ValidatorError::ProductModelInvalid) => {
+            ApiError::bad_request("PRODUCT_MODEL_REQUIRED", "required")
+        }
         UsecaseError::Validation(ValidatorError::ProductManufacturerInvalid) => {
-            ApiError::bad_request(
-                "PRODUCT_MANUFACTURER_REQUIRED",
-                "The product manufacturer must be filled in.",
-            )
+            ApiError::bad_request("PRODUCT_MANUFACTURER_REQUIRED", "required")
         }
         UsecaseError::Validation(ValidatorError::ProductDescriptionTooLong) => {
-            ApiError::bad_request(
-                "PRODUCT_DESCRIPTION_TOO_LONG",
-                "The product description must be at most 500 characters long.",
-            )
+            ApiError::bad_request("PRODUCT_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
         UsecaseError::Repository(RepositoryError::ProductBrandModelManufacturerConflict) => {
             ApiError::conflict(
@@ -50,25 +42,17 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to update products.",
         ),
-        UsecaseError::Validation(ValidatorError::ProductBrandInvalid) => ApiError::bad_request(
-            "PRODUCT_BRAND_REQUIRED",
-            "The product brand must be filled in.",
-        ),
-        UsecaseError::Validation(ValidatorError::ProductModelInvalid) => ApiError::bad_request(
-            "PRODUCT_MODEL_REQUIRED",
-            "The product model must be filled in.",
-        ),
+        UsecaseError::Validation(ValidatorError::ProductBrandInvalid) => {
+            ApiError::bad_request("PRODUCT_BRAND_REQUIRED", "required")
+        }
+        UsecaseError::Validation(ValidatorError::ProductModelInvalid) => {
+            ApiError::bad_request("PRODUCT_MODEL_REQUIRED", "required")
+        }
         UsecaseError::Validation(ValidatorError::ProductManufacturerInvalid) => {
-            ApiError::bad_request(
-                "PRODUCT_MANUFACTURER_REQUIRED",
-                "The product manufacturer must be filled in.",
-            )
+            ApiError::bad_request("PRODUCT_MANUFACTURER_REQUIRED", "required")
         }
         UsecaseError::Validation(ValidatorError::ProductDescriptionTooLong) => {
-            ApiError::bad_request(
-                "PRODUCT_DESCRIPTION_TOO_LONG",
-                "The product description must be at most 500 characters long.",
-            )
+            ApiError::bad_request("PRODUCT_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
         UsecaseError::Repository(RepositoryError::ProductNotFound) => ApiError::not_found(
             "PRODUCT_NOT_FOUND",

@@ -7,58 +7,43 @@ pub(crate) fn create_user_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to create users.",
         ),
-        UsecaseError::Validation(ValidatorError::UserNameTooShort) => ApiError::bad_request(
-            "USER_NAME_TOO_SHORT",
-            "The user's name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UserNameTooLong) => ApiError::bad_request(
-            "USER_NAME_TOO_LONG",
-            "The user's name must be at most 100 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UserBioTooLong) => ApiError::bad_request(
-            "USER_BIO_TOO_LONG",
-            "The user's bio must be at most 1000 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UsernameTooShort) => ApiError::bad_request(
-            "USERNAME_TOO_SHORT",
-            "The username must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UsernameTooLong) => ApiError::bad_request(
-            "USERNAME_TOO_LONG",
-            "The username must be at most 32 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::UserNameTooShort) => {
+            ApiError::bad_request("USER_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UserNameTooLong) => {
+            ApiError::bad_request("USER_NAME_TOO_LONG", "at most 100 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UserBioTooLong) => {
+            ApiError::bad_request("USER_BIO_TOO_LONG", "at most 1000 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UsernameTooShort) => {
+            ApiError::bad_request("USERNAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UsernameTooLong) => {
+            ApiError::bad_request("USERNAME_TOO_LONG", "at most 32 characters")
+        }
         UsecaseError::Validation(ValidatorError::UsernameInvalid) => ApiError::bad_request(
             "USERNAME_INVALID",
-            "The username may only contain letters, digits, dots, underscores, and hyphens.",
+            "letters, numbers, dots, dashes, underscores only",
         ),
-        UsecaseError::Validation(ValidatorError::PasswordTooShort) => ApiError::bad_request(
-            "PASSWORD_TOO_SHORT",
-            "The password must be at least 8 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::PasswordTooLong) => ApiError::bad_request(
-            "PASSWORD_TOO_LONG",
-            "The password must be at most 72 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::PasswordTooShort) => {
+            ApiError::bad_request("PASSWORD_TOO_SHORT", "at least 8 characters")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordTooLong) => {
+            ApiError::bad_request("PASSWORD_TOO_LONG", "at most 72 characters")
+        }
         UsecaseError::Validation(ValidatorError::PasswordMissingUppercase) => {
-            ApiError::bad_request(
-                "PASSWORD_MISSING_UPPERCASE",
-                "The password must contain at least one uppercase letter.",
-            )
+            ApiError::bad_request("PASSWORD_MISSING_UPPERCASE", "needs an uppercase letter")
         }
         UsecaseError::Validation(ValidatorError::PasswordMissingLowercase) => {
-            ApiError::bad_request(
-                "PASSWORD_MISSING_LOWERCASE",
-                "The password must contain at least one lowercase letter.",
-            )
+            ApiError::bad_request("PASSWORD_MISSING_LOWERCASE", "needs a lowercase letter")
         }
-        UsecaseError::Validation(ValidatorError::PasswordMissingDigit) => ApiError::bad_request(
-            "PASSWORD_MISSING_DIGIT",
-            "The password must contain at least one digit.",
-        ),
-        UsecaseError::Validation(ValidatorError::PasswordMissingSymbol) => ApiError::bad_request(
-            "PASSWORD_MISSING_SYMBOL",
-            "The password must contain at least one symbol.",
-        ),
+        UsecaseError::Validation(ValidatorError::PasswordMissingDigit) => {
+            ApiError::bad_request("PASSWORD_MISSING_DIGIT", "needs a number")
+        }
+        UsecaseError::Validation(ValidatorError::PasswordMissingSymbol) => {
+            ApiError::bad_request("PASSWORD_MISSING_SYMBOL", "needs a symbol")
+        }
         UsecaseError::Repository(RepositoryError::UserRoleNotFound) => ApiError::not_found(
             "ROLE_NOT_FOUND",
             "The role you assigned to this user does not exist.",
@@ -93,18 +78,15 @@ pub(crate) fn update_user_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to update users.",
         ),
-        UsecaseError::Validation(ValidatorError::UserNameTooShort) => ApiError::bad_request(
-            "USER_NAME_TOO_SHORT",
-            "The user's name must be at least 3 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UserNameTooLong) => ApiError::bad_request(
-            "USER_NAME_TOO_LONG",
-            "The user's name must be at most 100 characters long.",
-        ),
-        UsecaseError::Validation(ValidatorError::UserBioTooLong) => ApiError::bad_request(
-            "USER_BIO_TOO_LONG",
-            "The user's bio must be at most 1000 characters long.",
-        ),
+        UsecaseError::Validation(ValidatorError::UserNameTooShort) => {
+            ApiError::bad_request("USER_NAME_TOO_SHORT", "at least 3 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UserNameTooLong) => {
+            ApiError::bad_request("USER_NAME_TOO_LONG", "at most 100 characters")
+        }
+        UsecaseError::Validation(ValidatorError::UserBioTooLong) => {
+            ApiError::bad_request("USER_BIO_TOO_LONG", "at most 1000 characters")
+        }
         UsecaseError::Repository(RepositoryError::UserNotFound) => ApiError::not_found(
             "USER_NOT_FOUND",
             "The user you tried to update does not exist.",

@@ -167,17 +167,17 @@ async fn grant_permission(
 async fn revoke_permission(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
-    path: Result<Path<(IdPath, PermissionIdPath)>, PathRejection>,
+    path: Result<Path<RolePermissionPath>, PathRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let Path((role, permission)) = path?;
+    let Path(path) = path?;
 
     dependencies
         .manage_role
         .revoke_permission(
             &context,
             crate::domain::usecases::access::role::GrantPermission {
-                role_id: role.id,
-                permission_id: permission.permission_id,
+                role_id: path.id,
+                permission_id: path.permission_id,
             },
         )
         .await
@@ -186,7 +186,15 @@ async fn revoke_permission(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Both segments of `/roles/{id}/permissions/{permission_id}`.
+///
+/// Declared as one struct rather than a `(IdPath, PermissionIdPath)` tuple: the
+/// tuple form asked `IdPath` to decode the *second* segment, which carries
+/// `permission_id` and no `id`, so axum rejected every revoke with
+/// `REQUEST_PATH_INVALID` before the handler ran. Field names must match the
+/// route's parameter names for the same reason.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
-pub struct PermissionIdPath {
+pub struct RolePermissionPath {
+    pub id: i64,
     pub permission_id: i64,
 }

@@ -11,7 +11,9 @@ use pas_hq_app::{
         models::{AccessClaims, AppContext, TokenError, UsecaseError},
         usecases::{
             UsecaseFuture,
-            access::{ManageApiKey, ManagePermission, ManageRole, ManageUser},
+            access::{
+                ManageApiKey, ManagePermission, ManageRole, ManageUser, permission::PermissionGroup,
+            },
             auth::{
                 ApiKeyAuth, RefreshInput, Session, SessionSnapshot, SessionTokens, SessionUser,
                 SignInInput,
@@ -248,19 +250,18 @@ impl ManageRole for StubRole {
 }
 
 impl ManagePermission for StubPermission {
-    fn create_permission<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: pas_hq_app::domain::usecases::access::permission::CreatePermission,
-    ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::Permission> {
-        unreachable_repository()
-    }
     fn list_permissions<'a>(
         &'a self,
         _: &'a AppContext,
         _: pas_hq_app::domain::usecases::access::permission::ListPermissions,
     ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::Permission>> {
         empty_page()
+    }
+    fn list_grouped_permissions<'a>(
+        &'a self,
+        _: &'a AppContext,
+    ) -> UsecaseFuture<'a, Vec<PermissionGroup>> {
+        Box::pin(async { Ok(Vec::new()) })
     }
 }
 
@@ -865,6 +866,80 @@ async fn user_password_reset_accepts_only_the_new_password() {
 
         assert_eq!(response.status(), expected);
     }
+}
+
+#[tokio::test]
+async fn grouped_permissions_require_authentication() {
+    let app = stub_app();
+    let request = || Request::builder().uri("/v1/permissions/grouped");
+    let anonymous = app
+        .clone()
+        .oneshot(request().body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+    let response = app
+        .oneshot(
+            request()
+                .header("authorization", "Bearer good-token")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .unwrap();
+    assert_eq!(body.as_ref(), br#"{"data":[]}"#);
+}
+
+#[tokio::test]
+async fn permissions_catalog_does_not_accept_post() {
+    let response = stub_app()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/permissions")
+                .header("authorization", "Bearer good-token")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+}
+
+#[tokio::test]
+async fn revoking_a_role_permission_reaches_the_usecase() {
+    // The route carries two path parameters, and the handler previously declared
+    // them as a tuple whose first half expected `{ id }`. Axum then failed to
+    // decode the second segment — which carries `permission_id` — and answered
+    // 400 before the handler ran, so revoking a permission never worked.
+    //
+    // The stub reports `UNIMPLEMENTED`, which surfaces as a 500. Any *rejected
+    // path* would be a 400, so asserting on the status distinguishes "the request
+    // reached the usecase" from "axum refused the path".
+    let response = stub_app()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/v1/roles/2/permissions/28")
+                .header("authorization", "Bearer good-token")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_ne!(
+        response.status(),
+        StatusCode::BAD_REQUEST,
+        "the path extractor rejected a route the router itself declares"
+    );
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[tokio::test]

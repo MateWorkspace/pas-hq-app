@@ -304,7 +304,7 @@ impl ManageUser for StubUser {
         &'a self,
         _: &'a AppContext,
         _: i64,
-    ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::User> {
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::access::user::UserDetail> {
         unreachable_repository()
     }
 }

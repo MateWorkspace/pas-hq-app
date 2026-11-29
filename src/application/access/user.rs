@@ -22,7 +22,7 @@ use crate::{
         },
         usecases::{
             PageSlice, UsecaseFuture,
-            access::user::{CreateUser, ListUsers, ManageUser, UpdateUser},
+            access::user::{CreateUser, ListUsers, ManageUser, UpdateUser, UserDetail},
             shared::PermissionGuard,
         },
     },
@@ -456,12 +456,12 @@ impl ManageUser for UserManagement {
         })
     }
 
-    fn get_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, User> {
+    fn get_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, UserDetail> {
         Box::pin(async move {
             self.permission_guard.require(context, &[USER_GET]).await?;
 
-            match self.users.find_by_id(context, None, id).await {
-                Ok(Some(user)) => Ok(user),
+            let user = match self.users.find_by_id(context, None, id).await {
+                Ok(Some(user)) => user,
                 Ok(None) => {
                     self.logger.error(
                         context,
@@ -469,13 +469,25 @@ impl ManageUser for UserManagement {
                         "user was not found",
                         Some(&Meta::from([("user_id".into(), id.into())])),
                     );
-                    Err(UsecaseError::Repository(RepositoryError::UserNotFound))
+                    return Err(UsecaseError::Repository(RepositoryError::UserNotFound));
                 }
                 Err(error) => {
                     self.log_repository_error(context, "application/access/user/get", &error);
-                    Err(UsecaseError::Repository(error))
+                    return Err(UsecaseError::Repository(error));
                 }
-            }
+            };
+
+            // A missing credential record is a state the schema permits, so it is a
+            // detail worth reporting rather than a failure of the read.
+            let credentials = match self.base_auths.find_by_user_id(context, None, id).await {
+                Ok(credentials) => credentials,
+                Err(error) => {
+                    self.log_repository_error(context, "application/access/user/get", &error);
+                    return Err(UsecaseError::Repository(error));
+                }
+            };
+
+            Ok(UserDetail { user, credentials })
         })
     }
 }

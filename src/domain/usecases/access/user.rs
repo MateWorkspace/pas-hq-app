@@ -1,4 +1,7 @@
-use crate::domain::models::{AppContext, entity::User};
+use crate::domain::models::{
+    AppContext,
+    entity::{BaseAuth, User},
+};
 
 use super::super::{Page, PageSlice, UsecaseFuture};
 
@@ -35,7 +38,23 @@ pub trait ManageUser: Send + Sync {
         request: ListUsers,
     ) -> UsecaseFuture<'a, PageSlice<User>>;
 
-    fn get_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, User>;
+    fn get_user<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, UserDetail>;
+}
+
+/// A user together with the credentials that let them sign in.
+///
+/// One result rather than two endpoints: a detail screen needs both, and asking a
+/// page to join them would mean two round trips over the same trust boundary for
+/// data that cannot disagree once read together.
+///
+/// The password hash stays out: `BaseAuth` is preserved whole so the credential
+/// record keeps one shape, and presentation is what declines to serialize the
+/// hash.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UserDetail {
+    pub user: User,
+    /// `None` for a user with no credential record, which a partial write can leave.
+    pub credentials: Option<BaseAuth>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

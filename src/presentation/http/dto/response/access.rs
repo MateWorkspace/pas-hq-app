@@ -1,8 +1,8 @@
 use serde::Serialize;
 
 use crate::domain::{
-    models::entity::{Role, User},
-    usecases::access::permission::PermissionGroup,
+    models::entity::{BaseAuth, Role, User},
+    usecases::access::{permission::PermissionGroup, user::UserDetail},
 };
 
 use super::{model::AuditResponse, page::PageResponse};
@@ -80,6 +80,32 @@ pub struct UserListResponse {
     pub page: PageResponse,
 }
 
+/// One user and the credentials that let them sign in.
+///
+/// `credentials` is present separately rather than flattened onto the user, so the
+/// split between an identity and its authentication record survives the wire: a
+/// user without credentials is representable, and the client can say so.
+#[derive(Clone, Debug, Serialize)]
+pub struct UserDetailResponse {
+    #[serde(flatten)]
+    pub user: UserResponse,
+    pub credentials: Option<CredentialsResponse>,
+}
+
+/// The credential record, minus anything secret.
+///
+/// Written out field by field rather than deriving from `BaseAuth`: serializing
+/// the entity would put `password_hash` in the response the moment someone added
+/// `Serialize` to it. No query or login path may ever return the hash.
+#[derive(Clone, Debug, Serialize)]
+pub struct CredentialsResponse {
+    pub username: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub is_email_verified: bool,
+    pub is_phone_verified: bool,
+}
+
 pub(crate) fn role(value: Role) -> RoleResponse {
     RoleResponse {
         id: value.id,
@@ -113,6 +139,23 @@ pub(crate) fn permission_group(group: PermissionGroup) -> PermissionGroupRespons
                 action: entry.action,
             })
             .collect(),
+    }
+}
+
+pub(crate) fn credentials(value: BaseAuth) -> CredentialsResponse {
+    CredentialsResponse {
+        username: value.username,
+        email: value.email,
+        phone: value.phone,
+        is_email_verified: value.is_email_verified,
+        is_phone_verified: value.is_phone_verified,
+    }
+}
+
+pub fn user_detail(value: UserDetail) -> UserDetailResponse {
+    UserDetailResponse {
+        user: user(value.user),
+        credentials: value.credentials.map(credentials),
     }
 }
 

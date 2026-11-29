@@ -158,6 +158,6 @@ async fn get_user(
         .map_err(get_user_error)?;
 
     Ok(Json(
-        crate::presentation::http::dto::response::access::user(user),
+        crate::presentation::http::dto::response::access::user_detail(user),
     ))
 }

@@ -8,7 +8,7 @@ use pas_hq_app::{
             logger::{Level, MetaValue},
         },
     },
-    infrastructure::utility::validator::RegexAuthValidator,
+    infrastructure::validator::RegexAuthValidator,
 };
 
 use super::{CapturingLogger, context};

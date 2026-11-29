@@ -27,7 +27,7 @@ use crate::{
             PostgresProductSku, PostgresProductVariant, PostgresProductVariantSelection,
             PostgresRole, PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
-        utility::validator::{
+        validator::{
             RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
             RegexPermissionValidator, RegexProductValidator, RegexRoleValidator,
             RegexUserValidator,

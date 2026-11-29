@@ -5,7 +5,7 @@ use pas_hq_app::{
         contracts::{utility::Logger, validator::RoleValidator},
         models::ValidatorError,
     },
-    infrastructure::utility::validator::RegexRoleValidator,
+    infrastructure::validator::RegexRoleValidator,
 };
 
 use super::{CapturingLogger, context};

@@ -330,13 +330,20 @@ It must not contain business rules and must not know about HTTP.
   `TransactionExecutor` implement it; `PgTransactor::with_tx` begins a
   transaction, runs the callback, commits on `Ok` and rolls back on `Err`,
   preserving the callback error.
-- `validator/` — `RegexAuthValidator`, `RegexRoleValidator`,
-  `RegexPermissionValidator`, `RegexUserValidator`, `RegexProductValidator`,
-  `RegexLocationValidator`, `RegexApiKeyValidator`. Limits live in
-  `validator/shared.rs`. A rejection logs once at ERROR with `error_code` and
-  `reason`; valid input never touches the logger.
 - `app_context/` — `UuidAppContextFactory`, which generates a fresh execution
   id.
+
+**Validation** — `validator/`:
+
+A peer of `repository/` and `caching/`, not a utility: it encodes the field
+rules of the domain, while `utility/` holds the drivers those rules happen to
+use. It mirrors `domain/contracts/validator/`.
+
+- `RegexAuthValidator`, `RegexRoleValidator`, `RegexPermissionValidator`,
+  `RegexUserValidator`, `RegexProductValidator`, `RegexLocationValidator`,
+  `RegexApiKeyValidator`. Limits live in `validator/shared.rs`. A rejection logs
+  once at ERROR with `error_code` and `reason`; valid input never touches the
+  logger.
 
 ### Application
 

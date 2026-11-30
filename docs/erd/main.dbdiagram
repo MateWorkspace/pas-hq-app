@@ -84,6 +84,18 @@
         "schemaName": "public",
         "x": 428.6513861670969,
         "y": 1729.594132471167
+      },
+      {
+        "name": "api_keys",
+        "schemaName": "public",
+        "x": 1003.3759765625,
+        "y": 474
+      },
+      {
+        "name": "stock_movements",
+        "schemaName": "public",
+        "x": 426.9294623389719,
+        "y": 2044.4063351196996
       }
     ],
     "tableGroupCollapseStates": [],

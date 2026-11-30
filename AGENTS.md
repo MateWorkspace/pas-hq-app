@@ -21,7 +21,7 @@ What the service does today:
   caller's role.
 - **Catalog.** Products, variant dimensions (Color, Storage), the selectable
   values of each dimension, and SKUs — the concrete sellable combination of one
-  selection per variant. SKUs are *generated*, never authored: a product's SKU
+  selection per variant. SKUs are _generated_, never authored: a product's SKU
   set is reconciled against its variant design by an explicit regeneration
   operation.
 - **Pricing.** One price row per SKU and currency, optionally scoped to a
@@ -39,7 +39,7 @@ Design posture worth knowing before changing anything:
   only because the seeds grant it every permission.
 - The database is deliberately permissive about deletion of business data
   (cascades); the application owns the guard, the user warning, and any
-  write-off. Referential integrity protects *identity* and *audit history*, not
+  write-off. Referential integrity protects _identity_ and _audit history_, not
   stock.
 - Permissions are never embedded in tokens. A token carries identity and role;
   the permission set is resolved from the role at authorization time and cached.
@@ -69,23 +69,23 @@ load-bearing.
 
 Fifteen tables, in dependency order:
 
-| Table | Purpose |
-|---|---|
-| `roles` | Role identities. `slug` is the stable key; at most one row has `is_default = TRUE` (partial unique index). |
-| `permissions` | Stable authorization actions such as `product:create`. Created, never updated or deleted. |
-| `users` | Application identities. Exactly one `role_id`. `is_active` gates login; `suspended_until` suspends without deactivating. |
-| `role_permission` | The only source of effective authorization. Unique per `(role_id, permission_id)`. |
-| `base_auths` | Username/password credentials, one per user. Only the bcrypt hash is stored. |
-| `api_keys` | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
-| `locations` | Sites that hold stock: `kind` is `store` or `warehouse`. |
-| `products` | Product model identified by `(brand, model, manufacturer)`. |
-| `product_variants` | Variant dimensions of a product; unique per `(product_id, name)`. |
-| `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`. |
-| `product_skus` | The sellable unit. `selection_key` is its deterministic identity. |
-| `product_sku_selections` | Binds one selection to one SKU. A SKU carries exactly one selection per variant; the application enforces that. |
-| `prices` | `amount` is exact `NUMERIC`. Two partial unique indexes implement scoping. |
-| `inventories` | Running balance per `(location_id, sku_id)`, unique. |
-| `stock_movements` | Append-only ledger. `quantity` is a positive magnitude; direction comes from which location is set. |
+| Table                        | Purpose                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `roles`                      | Role identities. `slug` is the stable key; at most one row has `is_default = TRUE` (partial unique index).                                 |
+| `permissions`                | Stable authorization actions such as `product:create`. Created, never updated or deleted.                                                  |
+| `users`                      | Application identities. Exactly one `role_id`. `is_active` gates login; `suspended_until` suspends without deactivating.                   |
+| `role_permission`            | The only source of effective authorization. Unique per `(role_id, permission_id)`.                                                         |
+| `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
+| `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
+| `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`.                                                                                   |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`.                                                                                |
+| `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
+| `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
+| `product_skus`               | The sellable unit. `selection_key` is its deterministic identity.                                                                          |
+| `product_sku_selections`     | Binds one selection to one SKU. A SKU carries exactly one selection per variant; the application enforces that.                            |
+| `prices`                     | `amount` is exact `NUMERIC`. Two partial unique indexes implement scoping.                                                                 |
+| `inventories`                | Running balance per `(location_id, sku_id)`, unique.                                                                                       |
+| `stock_movements`            | Append-only ledger. `quantity` is a positive magnitude; direction comes from which location is set.                                        |
 
 ### Rules the schema encodes
 
@@ -99,7 +99,7 @@ Fifteen tables, in dependency order:
   (`ORDER BY location_id NULLS LAST`).
 - **SKU identity.** `selection_key` is the sorted selection identifiers joined
   with `-` (empty for a product with no variants), unique per product. Because
-  it is deterministic, a regeneration is a *diff*: unchanged keys keep their
+  it is deterministic, a regeneration is a _diff_: unchanged keys keep their
   prices and stock, missing keys are inserted, and keys that disappeared are
   deleted. Renaming a variant therefore never destroys stock.
 - **SKU regeneration is application work.** No foreign key can delete a SKU
@@ -123,12 +123,12 @@ Fifteen tables, in dependency order:
 data. Both use SQLx's migrator and therefore the same versioning, checksum, and
 locking semantics — but **separate version tables**:
 
-| | directory | table |
-|---|---|---|
-| schema | `database/migrations/` | `_sqlx_migrations` (SQLx default) |
-| data | `database/seeds/` | `schema_seeds` (set with `dangerous_set_table_name`) |
+|        | directory              | table                                                |
+| ------ | ---------------------- | ---------------------------------------------------- |
+| schema | `database/migrations/` | `_sqlx_migrations` (SQLx default)                    |
+| data   | `database/seeds/`      | `schema_seeds` (set with `dangerous_set_table_name`) |
 
-Seeds run *after* migrations because they depend on the schema. Never edit an
+Seeds run _after_ migrations because they depend on the schema. Never edit an
 applied migration or seed: the checksum is recorded and SQLx will refuse to run.
 
 Seed files are plain SQL wrapped in `BEGIN;`/`COMMIT;`, using ordinary `INSERT`
@@ -190,7 +190,7 @@ Rules that follow from this:
 - Domain must not import `infrastructure`, `application`, `presentation`, or
   `composition`.
 - Application must not import concrete adapters. It receives `Arc<dyn
-  Contract>`.
+Contract>`.
 - Presentation must not call repository or utility contracts, nor construct an
   application implementation.
 - Composition is the only place that names concrete types, and the only place
@@ -226,7 +226,7 @@ and composition builds them in dependency order.
 
 - `contracts/repository/` — one file per aggregate, plus `future.rs`
   (`RepositoryFuture<'a, T>` = boxed `Future<Output = Result<T,
-  RepositoryError>>`) and `Pagination`. Every method takes `&AppContext` first,
+RepositoryError>>`) and `Pagination`. Every method takes `&AppContext` first,
   then `Option<&'a mut dyn DbExecutor>`, then its arguments. Boxed futures keep
   the traits object-safe so composition can store `Arc<dyn Repository>`.
 - `contracts/utility/` — `Logger`, `Password`, `Token`, `ApiKey`,
@@ -239,21 +239,21 @@ and composition builds them in dependency order.
 - `contracts/validator/` — one trait per group: `AuthValidator`,
   `RoleValidator`, `PermissionValidator`, `UserValidator`, `ProductValidator`,
   `LocationValidator`, `ApiKeyValidator`. Each method is `(&AppContext, &str) ->
-  Result<(), ValidatorError>`.
+Result<(), ValidatorError>`.
 
 **Usecases** — the application-facing surface. One trait per capability,
 grouped:
 
-| Group | Traits |
-|---|---|
-| `auth` | `Session` (sign_in, validate_access, refresh, profile), `ApiKeyAuth` (validate_api_key) |
-| `access` | `ManageRole`, `ManagePermission`, `ManageUser`, `ManageApiKey` |
-| `profile` | `ManageAccount`, `ChangePassword`, `ManageOwnApiKey` |
-| `catalog` | `ManageProduct`, `ManageVariant`, `ManageVariantSelection`, `ManageSku`, `RegenerateProductSkus`, `ManagePrice` |
-| `inventory` | `GetStock`, `AdjustStock`, `ListStock`, `ListMovements`, `RecordMovement` |
-| `location` | `ManageLocation` |
-| `misc` | `CreateAppContext` |
-| `shared` | `PermissionGuard`, `UsecaseFuture`, `Page` |
+| Group       | Traits                                                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `auth`      | `Session` (sign_in, validate_access, refresh, profile), `ApiKeyAuth` (validate_api_key)                         |
+| `access`    | `ManageRole`, `ManagePermission`, `ManageUser`, `ManageApiKey`                                                  |
+| `profile`   | `ManageAccount`, `ChangePassword`, `ManageOwnApiKey`                                                            |
+| `catalog`   | `ManageProduct`, `ManageVariant`, `ManageVariantSelection`, `ManageSku`, `RegenerateProductSkus`, `ManagePrice` |
+| `inventory` | `GetStock`, `AdjustStock`, `ListStock`, `ListMovements`, `RecordMovement`                                       |
+| `location`  | `ManageLocation`                                                                                                |
+| `misc`      | `CreateAppContext`                                                                                              |
+| `shared`    | `PermissionGuard`, `UsecaseFuture`, `Page`                                                                      |
 
 Each trait is followed by its request/result structs. Requests express domain
 operations: they omit server-owned ids on create and immutable fields (slugs) on
@@ -282,7 +282,7 @@ It must not contain business rules and must not know about HTTP.
   it. A `const COLUMNS` and a `select()` helper head each file; list filters use
   the shared `push_name_contains` / `push_pagination` helpers.
 - `postgres.rs` holds `struct PostgresX { database: PgPool, logger: Arc<dyn
-  Logger> }` and implements the contract. Every method follows the same shape:
+Logger> }` and implements the contract. Every method follows the same shape:
 
   ```rust
   Box::pin(async move {
@@ -300,6 +300,7 @@ It must not contain business rules and must not know about HTTP.
   `finish` logs `sql_state`, `constraint`, and `error_code` once and maps the
   driver error to a classified `RepositoryError`. `require_affected` turns a
   zero-row `execute` into the aggregate's not-found error.
+
 - `shared/error.rs` is the only place that translates SQLSTATE. A unique
   violation maps by constraint name, a foreign-key violation maps to the missing
   parent, `23001` (RESTRICT) and `23503` both surface as conflicts or not-found
@@ -400,18 +401,18 @@ Every method follows the same five steps, in this order:
 3. **Write.** Repository calls pass `None` for the executor, or `Some(executor)`
    inside a transaction.
 4. **Log the outcome.** `info` for every create/update that succeeded (with the
-new
+   new
    id in metadata), `warn` where something destructive or best-effort happened,
    `error` on every failure.
 5. **Map errors.** `RepositoryError`/`PasswordError`/`TokenError`/`ApiKeyError`
-are
+   are
    widened into `UsecaseError` so presentation can classify by `code()`.
 
 Hard rules:
 
 - **No logging helper builds a message.** Tags and sentences are written out at
   each call site, e.g. `self.logger.info(context,
-  "application/catalog/product/create", "product created", Some(&meta))`. Only
+"application/catalog/product/create", "product created", Some(&meta))`. Only
   the `error_code` metadata is shared.
 - **Multi-write operations go through the transactor.** `create_user`,
   `delete_user`, `adjust_stock`, `transfer_stock`, and `regenerate_product_skus`
@@ -420,7 +421,7 @@ Hard rules:
   logs the plan (`created_count`, `removed_count`, `destroys_stock`), returns
   early on `dry_run`, warns when stock would be destroyed, then deletes the
   disappeared SKUs and inserts the new ones in one transaction. Variant and
-  selection usecases deliberately do *not* regenerate; they log that
+  selection usecases deliberately do _not_ regenerate; they log that
   regeneration is now required.
 - **Cache invalidation is explicit.** Rotating, disabling, or deleting an API
   key removes its digest entry. Deleting a user removes every key of that user
@@ -459,7 +460,7 @@ handler/<group>/     <resource>.rs + <resource>_errmap.rs
   live profile, so it needs validated claims.
 - Every other route runs `authenticated()`: read `x-trace-id`, read the bearer
   token, read `x-api-key`, then **prefer the bearer token** when both are
-  present. Claims are resolved under a *system* context, because no identity
+  present. Claims are resolved under a _system_ context, because no identity
   exists until validation succeeds, then `create_authenticated` builds the user
   context.
 - `x-trace-id` is optional but validated when present: a single non-zero UUID.
@@ -517,6 +518,7 @@ GET    /auth/me                      (protected: live user + permissions)
 
 GET    /profile                      PATCH  /profile
 PUT    /profile/password
+PUT    /profile/avatar               DELETE /profile/avatar
 GET    /profile/api-keys             POST   /profile/api-keys
 PATCH  /profile/api-keys/{id}        DELETE /profile/api-keys/{id}
 POST   /profile/api-keys/{id}/rotate
@@ -632,8 +634,8 @@ Flow:
 1. `config::env::load()` reads an optional `.env` from the working directory;
    `load_from_path(path)` takes an explicit path for tooling.
 2. Process environment variables take precedence over `.env` values. 3.
-`from_sources` applies a typed default, validates, and builds `AppEnv`. 4.
-Values are then injected into constructors by composition. Layers never
+   `from_sources` applies a typed default, validates, and builds `AppEnv`. 4.
+   Values are then injected into constructors by composition. Layers never
    re-read the environment.
 
 `AppEnv` deliberately does not derive `Debug`, because it holds secrets.
@@ -643,30 +645,44 @@ variable name and a safe reason — so configuration errors can be logged safely
 All variables use the `PASHQ_` prefix. See `.env.example` for the authoritative
 list.
 
-| Variable | Default | Notes |
-|---|---|---|
-| `PASHQ_LOGGER_FORMAT` | `plain` | `plain` or `json` |
-| `PASHQ_LOGGER_LEVEL` | `INFO` | `NONE`, `ERROR`, `WARN`, `INFO`, `DEBUG` |
-| `PASHQ_POSTGRES_HOST` | `127.0.0.1` | |
-| `PASHQ_POSTGRES_PORT` | `5432` | 1–65535 |
-| `PASHQ_POSTGRES_USERNAME` | — | required |
-| `PASHQ_POSTGRES_PASSWORD` | — | required; preserved byte-for-byte |
-| `PASHQ_POSTGRES_DATABASE` | `pas_hq` | |
-| `PASHQ_POSTGRES_SSL_MODE` | `prefer` | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` |
-| `PASHQ_POSTGRES_MAX_CONNECTIONS` | `10` | positive |
-| `PASHQ_POSTGRES_CONNECT_TIMEOUT_MS` | `10000` | positive milliseconds |
-| `PASHQ_CACHE_BACKEND` | `moka` | `moka` or `redis` |
-| `PASHQ_CACHE_MAX_CAPACITY` | `10000` | Moka only |
-| `PASHQ_CACHE_INDIVIDUAL_TTL_MS` | `60000` | |
-| `PASHQ_CACHE_LIST_TTL_MS` | `10000` | |
-| `PASHQ_REDIS_URL` | `redis://127.0.0.1:6379` | must be non-blank when the backend is redis |
-| `PASHQ_AUTH_ACCESS_SECRET` | — | required, non-blank; signs both token kinds |
-| `PASHQ_AUTH_ACCESS_TTL_MS` | `900000` | 15 minutes |
-| `PASHQ_AUTH_REFRESH_TTL_MS` | `86400000` | 24 hours |
-| `PASHQ_AUTH_BCRYPT_COST` | `12` | out-of-range falls back to bcrypt's default |
-| `PASHQ_AUTH_API_KEY_CACHE_TTL_MS` | `60000` | how long resolved key claims stay cached |
-| `PASHQ_HTTP_ADDR` | `0.0.0.0:8080` | socket address |
-| `PASHQ_SHUTDOWN_TIMEOUT_MS` | `15000` | positive milliseconds |
+| Variable                            | Default                  | Notes                                                               |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------------------- |
+| `PASHQ_LOGGER_FORMAT`               | `plain`                  | `plain` or `json`                                                   |
+| `PASHQ_LOGGER_LEVEL`                | `INFO`                   | `NONE`, `ERROR`, `WARN`, `INFO`, `DEBUG`                            |
+| `PASHQ_POSTGRES_HOST`               | `127.0.0.1`              |                                                                     |
+| `PASHQ_POSTGRES_PORT`               | `5432`                   | 1–65535                                                             |
+| `PASHQ_POSTGRES_USERNAME`           | —                        | required                                                            |
+| `PASHQ_POSTGRES_PASSWORD`           | —                        | required; preserved byte-for-byte                                   |
+| `PASHQ_POSTGRES_DATABASE`           | `pas_hq`                 |                                                                     |
+| `PASHQ_POSTGRES_SSL_MODE`           | `prefer`                 | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` |
+| `PASHQ_POSTGRES_MAX_CONNECTIONS`    | `10`                     | positive                                                            |
+| `PASHQ_POSTGRES_CONNECT_TIMEOUT_MS` | `10000`                  | positive milliseconds                                               |
+| `PASHQ_CACHE_BACKEND`               | `moka`                   | `moka` or `redis`                                                   |
+| `PASHQ_CACHE_MAX_CAPACITY`          | `10000`                  | Moka only                                                           |
+| `PASHQ_CACHE_INDIVIDUAL_TTL_MS`     | `60000`                  |                                                                     |
+| `PASHQ_CACHE_LIST_TTL_MS`           | `10000`                  |                                                                     |
+| `PASHQ_REDIS_URL`                   | `redis://127.0.0.1:6379` | must be non-blank when the backend is redis                         |
+| `PASHQ_AUTH_ACCESS_SECRET`          | —                        | required, non-blank; signs both token kinds                         |
+| `PASHQ_AUTH_ACCESS_TTL_MS`          | `900000`                 | 15 minutes                                                          |
+| `PASHQ_AUTH_REFRESH_TTL_MS`         | `86400000`               | 24 hours                                                            |
+| `PASHQ_AUTH_BCRYPT_COST`            | `12`                     | out-of-range falls back to bcrypt's default                         |
+| `PASHQ_AUTH_API_KEY_CACHE_TTL_MS`   | `60000`                  | how long resolved key claims stay cached                            |
+| `PASHQ_HTTP_ADDR`                   | `0.0.0.0:8080`           | socket address                                                      |
+| `PASHQ_SHUTDOWN_TIMEOUT_MS`         | `15000`                  | positive milliseconds                                               |
+
+Avatar storage, all optional. `PASHQ_MINIO_URI` decides whether avatars are
+enabled; the rest are required once it is set.
+
+| Variable                     | Default     | Notes                                                       |
+| ---------------------------- | ----------- | ----------------------------------------------------------- |
+| `PASHQ_MINIO_URI`            | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
+| `PASHQ_MINIO_BASE_URL`       | —           | public base for signed URLs; its path is the gateway prefix |
+| `PASHQ_MINIO_ACCESS_KEY`     | —           | required when the uri is set                                |
+| `PASHQ_MINIO_SECRET_KEY`     | —           | required when the uri is set                                |
+| `PASHQ_MINIO_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
+| `PASHQ_MINIO_REGION`         | `us-east-1` |                                                             |
+| `PASHQ_MINIO_AVATAR_PREFIX`  | `avatars`   | folder inside the bucket                                    |
+| `PASHQ_MINIO_PRESIGN_TTL_MS` | `3600000`   | how long a signed URL stays valid                           |
 
 ### Versioning Convention
 
@@ -705,14 +721,14 @@ Conventions:
   defines the stubs it needs (see `tests/unit/presentation/router.rs` for a full
   set of usecase stubs).
 - Object safety is asserted directly, e.g. `let _: Option<&dyn RoleRepository> =
-  None;` — this fails to compile if a contract stops being dyn-compatible.
+None;` — this fails to compile if a contract stops being dyn-compatible.
 - Private behavior (SQLSTATE classification, cache key generation, logger
   expiry) is covered by inline `#[cfg(test)] mod tests` inside `src/`, so
   private items need no widening.
 - The Redis adapter has an `#[ignore]`d round-trip test gated on
   `PAS_HQ_APP_TEST_REDIS_URL`; it is skipped when no Redis is available. Run it
   with `PAS_HQ_APP_TEST_REDIS_URL=redis://127.0.0.1:6379 cargo test --
-  --ignored`. No test requires a database: repositories are exercised through
+--ignored`. No test requires a database: repositories are exercised through
   their decorators and the router through stubs.
 
 Run from this directory:
@@ -740,17 +756,18 @@ docker run --detach --rm --name pas-hq-test \
 
 ## Deployment
 
-There is currently **no Dockerfile, compose file, or CI pipeline** in this
-repository. Do not assume one exists. Deployment today is: build the binary,
-provide the environment, run it against a prepared PostgreSQL, and terminate it
-with SIGTERM.
-
-Build and run:
+`Dockerfile` and `docker-compose.yml` exist; there is still no CI pipeline.
 
 ```sh
 cargo build --release
 cp .env.example .env          # then fill in the required secrets
 ./target/release/pas-hq-app
+```
+
+Or with Compose, which builds the image and passes `.env` in at runtime:
+
+```sh
+docker compose up -d --build
 ```
 
 The binary:
@@ -762,12 +779,16 @@ The binary:
 - binds `PASHQ_HTTP_ADDR` and logs the resolved address;
 - exits zero on SIGINT/SIGTERM after draining, non-zero on any failure.
 
-A container deployment would need, at minimum: a multi-stage build producing the
-release binary, the `database/` directory available at build time (both
+The compose service passes `.env` through `env_file` and adds
+`host.docker.internal:host-gateway`, because object storage and the API usually run
+on the host rather than in the same project. Never bake `.env`,
+`PASHQ_AUTH_ACCESS_SECRET`, or database credentials into an image.
+
+A different deployment target would need, at minimum: a multi-stage build producing
+the release binary, the `database/` directory available at build time (both
 `sqlx::migrate!` calls are compile-time macros that embed the migration and seed
 directories), no writable filesystem, a non-root user, and the same environment
-variables passed at runtime. Never bake `.env`, `PASHQ_AUTH_ACCESS_SECRET`, or
-database credentials into an image.
+variables passed at runtime.
 
 ## Working on this project
 
@@ -777,20 +798,20 @@ honest:
 1. **Schema** — update the DBML in `docs/erd/`, then add a new migration (never
    edit an applied one). Record behavioural rules in the table note.
 2. **Domain** — entity, error variants and `code()`s,
-repository/validator/usecase
+   repository/validator/usecase
    contracts, request/result types.
 3. **Infrastructure** — query builders, adapter, scanner, and the SQLSTATE
-mapping
+   mapping
    for any new constraint.
 4. **Application** — the usecase implementation: guard, validate, write, log,
-map.
+   map.
    Add any new permission slug to `application/shared/permissions.rs`.
 5. **Presentation** — request DTO, response model, handler, and the matching
    `*_errmap.rs` function.
 6. **Composition** — wire the new dependency through `infrastructure.rs`,
    `application.rs`, `presentation.rs`, and update `http::Dependencies`.
 7. **Seeds** — if the change introduces permissions, extend the roles seed so
-the
+   the
    catalog stays complete.
 8. **Tests** — cover the new behaviour, keep object-safety assertions current.
 9. **Verify** — `fmt`, `clippy -D warnings`, `test`.

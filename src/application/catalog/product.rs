@@ -9,7 +9,10 @@ use crate::{
             repository::{
                 Pagination,
                 product::{CreateArgs, ListArgs, ProductRepository, UpdateArgs},
+                product_image::ProductImageRepository,
+                product_sku_image::ProductSkuImageRepository,
             },
+            storage::{ObjectScope, ObjectStorage},
             utility::Logger,
             validator::ProductValidator,
         },
@@ -25,22 +28,43 @@ use crate::{
     },
 };
 
+/// Trim a supplied optional value, and read blank as absent.
+///
+/// A form sends an empty string for "no code", and storing that would put a real
+/// empty row under the unique index — the second product without a code would then
+/// collide with the first.
+fn normalized(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
 pub struct ProductManagement {
     products: Arc<dyn ProductRepository>,
+    product_images: Arc<dyn ProductImageRepository>,
+    sku_images: Arc<dyn ProductSkuImageRepository>,
+    storage: Arc<dyn ObjectStorage>,
     permission_guard: Arc<dyn PermissionGuard>,
     validator: Arc<dyn ProductValidator>,
     logger: Arc<dyn Logger>,
 }
 
 impl ProductManagement {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         products: Arc<dyn ProductRepository>,
+        product_images: Arc<dyn ProductImageRepository>,
+        sku_images: Arc<dyn ProductSkuImageRepository>,
+        storage: Arc<dyn ObjectStorage>,
         permission_guard: Arc<dyn PermissionGuard>,
         validator: Arc<dyn ProductValidator>,
         logger: Arc<dyn Logger>,
     ) -> Self {
         Self {
             products,
+            product_images,
+            sku_images,
+            storage,
             permission_guard,
             validator,
             logger,
@@ -88,6 +112,21 @@ impl ManageProduct for ProductManagement {
                 return Err(UsecaseError::Validation(error));
             }
 
+            let code = normalized(input.code);
+            if let Some(code) = &code
+                && let Err(error) = self.validator.code(context, code)
+            {
+                self.log_validation_error(context, "application/catalog/product/create", &error);
+                return Err(UsecaseError::Validation(error));
+            }
+            let barcode = normalized(input.barcode);
+            if let Some(barcode) = &barcode
+                && let Err(error) = self.validator.barcode(context, barcode)
+            {
+                self.log_validation_error(context, "application/catalog/product/create", &error);
+                return Err(UsecaseError::Validation(error));
+            }
+
             match self
                 .products
                 .create(
@@ -98,6 +137,8 @@ impl ManageProduct for ProductManagement {
                         model: input.model,
                         manufacturer: input.manufacturer,
                         description: input.description,
+                        code,
+                        barcode,
                         created_by: context.actor_id(),
                     },
                 )
@@ -160,6 +201,31 @@ impl ManageProduct for ProductManagement {
                 return Err(UsecaseError::Validation(error));
             }
 
+            // Only a sent code is validated; an unsent one stays untouched, and an
+            // empty string is the caller's way of clearing it.
+            let code = if input.set_code {
+                normalized(input.code)
+            } else {
+                None
+            };
+            if let Some(code) = &code
+                && let Err(error) = self.validator.code(context, code)
+            {
+                self.log_validation_error(context, "application/catalog/product/update", &error);
+                return Err(UsecaseError::Validation(error));
+            }
+            let barcode = if input.set_barcode {
+                normalized(input.barcode)
+            } else {
+                None
+            };
+            if let Some(barcode) = &barcode
+                && let Err(error) = self.validator.barcode(context, barcode)
+            {
+                self.log_validation_error(context, "application/catalog/product/update", &error);
+                return Err(UsecaseError::Validation(error));
+            }
+
             match self
                 .products
                 .update(
@@ -171,6 +237,10 @@ impl ManageProduct for ProductManagement {
                         model: input.model,
                         manufacturer: input.manufacturer,
                         description: input.description,
+                        code,
+                        set_code: input.set_code,
+                        barcode,
+                        set_barcode: input.set_barcode,
                         updated_by: context.actor_id(),
                     },
                 )
@@ -204,13 +274,54 @@ impl ManageProduct for ProductManagement {
                 .require(context, &[PRODUCT_DELETE])
                 .await?;
 
+            let tag = "application/catalog/product/delete";
+
+            // The rows cascade, but the objects do not: read every key this product
+            // owns before the delete, then remove the objects after it commits. A
+            // failure here would leave the bucket holding pictures no row names.
+            let mut keys = self
+                .product_images
+                .list_object_keys(context, None, id)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?;
+            let sku_keys = self
+                .sku_images
+                .list_object_keys_for_product(context, None, id)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?;
+            keys.extend(sku_keys.into_iter().map(|key| key.object_key));
+
             match self.products.delete(context, None, id).await {
                 Ok(()) => {
-                    let meta = Meta::from([("product_id".into(), id.into())]);
+                    for key in &keys {
+                        if let Err(error) = self
+                            .storage
+                            .remove(context, ObjectScope::ProductImage, key)
+                            .await
+                        {
+                            self.logger.warn(
+                                context,
+                                tag,
+                                "a product image object could not be removed after delete",
+                                Some(&Meta::from([("error_code".into(), error.code().into())])),
+                            );
+                        }
+                    }
+
+                    let meta = Meta::from([
+                        ("product_id".into(), id.into()),
+                        ("image_count".into(), (keys.len() as u64).into()),
+                    ]);
                     self.logger.warn(
                         context,
-                        "application/catalog/product/delete",
-                        "product deleted; its variants, SKUs, prices, and stock were cascaded",
+                        tag,
+                        "product deleted; its variants, SKUs, prices, stock, and images were cascaded",
                         Some(&meta),
                     );
                     Ok(())

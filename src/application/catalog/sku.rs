@@ -11,9 +11,11 @@ use crate::{
                 Pagination,
                 inventory::InventoryRepository,
                 product_sku::{CreateArgs, ProductSkuRepository},
+                product_sku_image::ProductSkuImageRepository,
                 product_variant::ProductVariantRepository,
                 product_variant_selection::ProductVariantSelectionRepository,
             },
+            storage::{ObjectScope, ObjectStorage},
             utility::Logger,
         },
         models::{AppContext, RepositoryError, UsecaseError, entity::ProductSku, logger::Meta},
@@ -37,6 +39,8 @@ use crate::{
 
 pub struct SkuManagement {
     skus: Arc<dyn ProductSkuRepository>,
+    sku_images: Arc<dyn ProductSkuImageRepository>,
+    storage: Arc<dyn ObjectStorage>,
     variants: Arc<dyn ProductVariantRepository>,
     selections: Arc<dyn ProductVariantSelectionRepository>,
     inventories: Arc<dyn InventoryRepository>,
@@ -49,6 +53,8 @@ impl SkuManagement {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         skus: Arc<dyn ProductSkuRepository>,
+        sku_images: Arc<dyn ProductSkuImageRepository>,
+        storage: Arc<dyn ObjectStorage>,
         variants: Arc<dyn ProductVariantRepository>,
         selections: Arc<dyn ProductVariantSelectionRepository>,
         inventories: Arc<dyn InventoryRepository>,
@@ -58,6 +64,8 @@ impl SkuManagement {
     ) -> Self {
         Self {
             skus,
+            sku_images,
+            storage,
             variants,
             selections,
             inventories,
@@ -208,13 +216,44 @@ impl ManageSku for SkuManagement {
                 .require(context, &[SKU_DELETE])
                 .await?;
 
+            let tag = "application/catalog/sku/delete";
+
+            // The image rows cascade from the SKU, so their keys must be read first;
+            // otherwise the objects stay in the bucket with nothing naming them.
+            let keys = self
+                .sku_images
+                .list_object_keys(context, None, id)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?;
+
             match self.skus.delete(context, None, id).await {
                 Ok(()) => {
-                    let meta = Meta::from([("sku_id".into(), id.into())]);
+                    for key in &keys {
+                        if let Err(error) = self
+                            .storage
+                            .remove(context, ObjectScope::ProductImage, key)
+                            .await
+                        {
+                            self.logger.warn(
+                                context,
+                                tag,
+                                "a SKU image object could not be removed after delete",
+                                Some(&Meta::from([("error_code".into(), error.code().into())])),
+                            );
+                        }
+                    }
+
+                    let meta = Meta::from([
+                        ("sku_id".into(), id.into()),
+                        ("image_count".into(), (keys.len() as u64).into()),
+                    ]);
                     self.logger.warn(
                         context,
-                        "application/catalog/sku/delete",
-                        "SKU deleted; its prices and stock were cascaded",
+                        tag,
+                        "SKU deleted; its prices, stock, and images were cascaded",
                         Some(&meta),
                     );
                     Ok(())
@@ -334,6 +373,20 @@ impl RegenerateProductSkus for SkuManagement {
                 );
             }
 
+            // The removed SKUs take their image rows with them. Read the keys now,
+            // while the rows still exist, so the objects can be removed once the
+            // transaction commits — otherwise the bucket keeps pictures for SKUs that
+            // no longer exist.
+            let removed_ids: Vec<i64> = removed_skus.iter().map(|sku| sku.sku_id).collect();
+            let image_keys = self
+                .sku_images
+                .list_object_keys_of_skus(context, None, removed_ids)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?;
+
             let skus = Arc::clone(&self.skus);
             let scoped = context.clone();
             let product_id = input.product_id;
@@ -382,10 +435,26 @@ impl RegenerateProductSkus for SkuManagement {
 
             match result {
                 Ok(created) => {
+                    for key in &image_keys {
+                        if let Err(error) = self
+                            .storage
+                            .remove(context, ObjectScope::ProductImage, key)
+                            .await
+                        {
+                            self.logger.warn(
+                                context,
+                                tag,
+                                "a removed SKU's image object could not be purged",
+                                Some(&Meta::from([("error_code".into(), error.code().into())])),
+                            );
+                        }
+                    }
+
                     let meta = Meta::from([
                         ("product_id".into(), input.product_id.into()),
                         ("created_count".into(), (created.len() as u64).into()),
                         ("removed_count".into(), (removed_skus.len() as u64).into()),
+                        ("image_count".into(), (image_keys.len() as u64).into()),
                     ]);
                     self.logger
                         .info(context, tag, "SKU regeneration applied", Some(&meta));

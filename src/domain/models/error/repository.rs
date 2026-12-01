@@ -44,6 +44,13 @@ pub enum RepositoryError {
 
     ProductNotFound,
     ProductBrandModelManufacturerConflict,
+    ProductCodeConflict,
+    ProductBarcodeConflict,
+
+    ProductImageNotFound,
+    ProductImagePositionConflict,
+    ProductImageOrderInvalid,
+    ProductSkuImageNotFound,
 
     ProductVariantNotFound,
     ProductVariantNameConflict,
@@ -95,6 +102,12 @@ impl RepositoryError {
             Self::ProductBrandModelManufacturerConflict => {
                 "PRODUCT_BRAND_MODEL_MANUFACTURER_CONFLICT"
             }
+            Self::ProductCodeConflict => "PRODUCT_CODE_CONFLICT",
+            Self::ProductBarcodeConflict => "PRODUCT_BARCODE_CONFLICT",
+            Self::ProductImageNotFound => "PRODUCT_IMAGE_NOT_FOUND",
+            Self::ProductImagePositionConflict => "PRODUCT_IMAGE_POSITION_CONFLICT",
+            Self::ProductImageOrderInvalid => "PRODUCT_IMAGE_ORDER_INVALID",
+            Self::ProductSkuImageNotFound => "PRODUCT_SKU_IMAGE_NOT_FOUND",
             Self::ProductVariantNotFound => "PRODUCT_VARIANT_NOT_FOUND",
             Self::ProductVariantNameConflict => "PRODUCT_VARIANT_NAME_CONFLICT",
             Self::ProductVariantSelectionNotFound => "PRODUCT_VARIANT_SELECTION_NOT_FOUND",
@@ -142,6 +155,14 @@ impl fmt::Display for RepositoryError {
             Self::ProductBrandModelManufacturerConflict => {
                 "product brand, model, and manufacturer conflict with existing data"
             }
+            Self::ProductCodeConflict => "product code conflicts with existing data",
+            Self::ProductBarcodeConflict => "product barcode conflicts with existing data",
+            Self::ProductImageNotFound => "product image was not found",
+            Self::ProductImagePositionConflict => {
+                "product image position conflicts with another image"
+            }
+            Self::ProductImageOrderInvalid => "the image order is not a permutation of the gallery",
+            Self::ProductSkuImageNotFound => "product SKU image was not found",
             Self::ProductVariantNotFound => "product variant was not found",
             Self::ProductVariantNameConflict => "product variant name conflicts with existing data",
             Self::ProductVariantSelectionNotFound => "product variant selection was not found",

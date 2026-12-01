@@ -47,6 +47,7 @@ const MINIO_BUCKET: &str = "PASHQ_MINIO_BUCKET";
 const MINIO_REGION: &str = "PASHQ_MINIO_REGION";
 const MINIO_BASE_URL: &str = "PASHQ_MINIO_BASE_URL";
 const MINIO_AVATAR_PREFIX: &str = "PASHQ_MINIO_AVATAR_PREFIX";
+const MINIO_PRODUCT_PREFIX: &str = "PASHQ_MINIO_PRODUCT_PREFIX";
 const MINIO_PRESIGN_TTL: &str = "PASHQ_MINIO_PRESIGN_TTL_MS";
 
 /// Load an optional `.env` from the working directory
@@ -240,18 +241,14 @@ fn from_sources(
     let (minio_base_url, minio_base_prefix) =
         base_url(MINIO_BASE_URL, get(MINIO_BASE_URL, Some(""))?)?;
 
-    let minio_avatar_prefix = nonblank(
+    let minio_avatar_prefix = folder(
         MINIO_AVATAR_PREFIX,
         get(MINIO_AVATAR_PREFIX, Some("avatars"))?,
-    )?
-    .trim_matches('/')
-    .to_owned();
-    if minio_avatar_prefix.is_empty() {
-        return Err(LoadError::Variable {
-            name: MINIO_AVATAR_PREFIX,
-            reason: "must name a folder such as avatars",
-        });
-    }
+    )?;
+    let minio_product_prefix = folder(
+        MINIO_PRODUCT_PREFIX,
+        get(MINIO_PRODUCT_PREFIX, Some("products"))?,
+    )?;
 
     Ok(AppEnv {
         logger_format,
@@ -284,8 +281,25 @@ fn from_sources(
         minio_base_url,
         minio_base_prefix,
         minio_avatar_prefix,
+        minio_product_prefix,
         minio_presign_ttl: duration(MINIO_PRESIGN_TTL, get(MINIO_PRESIGN_TTL, Some("3600000"))?)?,
     })
+}
+
+/// A folder inside the bucket.
+///
+/// Leading and trailing slashes are dropped so the adapter can join with one
+/// separator; an empty result is a deployment mistake rather than "the bucket root",
+/// because an object with no folder is impossible to triage by hand.
+fn folder(name: &'static str, value: String) -> Result<String, LoadError> {
+    let value = value.trim_matches('/').to_owned();
+    if value.is_empty() {
+        return Err(LoadError::Variable {
+            name,
+            reason: "must name a folder such as avatars",
+        });
+    }
+    Ok(value)
 }
 
 /// Validate an S3 bucket name.

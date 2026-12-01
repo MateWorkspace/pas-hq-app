@@ -33,6 +33,8 @@ pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
                 manage_variant: application.manage_variant.clone(),
                 manage_variant_selection: application.manage_variant_selection.clone(),
                 manage_sku: application.manage_sku.clone(),
+                manage_product_image: application.manage_product_image.clone(),
+                manage_sku_image: application.manage_sku_image.clone(),
                 regenerate_product_skus: application.regenerate_product_skus.clone(),
                 manage_price: application.manage_price.clone(),
                 get_stock: application.get_stock.clone(),

@@ -8,11 +8,12 @@ use crate::{
             caching::ApiKeyClaimsCache,
             repository::{
                 ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
-                PermissionRepository, PriceRepository, ProductRepository, ProductSkuRepository,
-                ProductVariantRepository, ProductVariantSelectionRepository,
-                RolePermissionRepository, RoleRepository, StockMovementRepository, UserRepository,
+                PermissionRepository, PriceRepository, ProductImageRepository, ProductRepository,
+                ProductSkuImageRepository, ProductSkuRepository, ProductVariantRepository,
+                ProductVariantSelectionRepository, RolePermissionRepository, RoleRepository,
+                StockMovementRepository, UserRepository,
             },
-            storage::AvatarStorage,
+            storage::ObjectStorage,
             validator::{
                 ApiKeyValidator, AuthValidator, LocationValidator, ProductValidator, RoleValidator,
                 UserValidator,
@@ -25,10 +26,11 @@ use crate::{
         repository::{
             CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
             PostgresLocation, PostgresPermission, PostgresPrice, PostgresProduct,
-            PostgresProductSku, PostgresProductVariant, PostgresProductVariantSelection,
-            PostgresRole, PostgresRolePermission, PostgresStockMovement, PostgresUser,
+            PostgresProductImage, PostgresProductSku, PostgresProductSkuImage,
+            PostgresProductVariant, PostgresProductVariantSelection, PostgresRole,
+            PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
-        storage::avatar::{DisabledAvatarStorage, MinioAvatarStorage},
+        storage::{DisabledObjectStorage, MinioObjectStorage},
         validator::{
             RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
             RegexProductValidator, RegexRoleValidator, RegexUserValidator,
@@ -48,10 +50,12 @@ pub struct Infrastructure {
     pub permissions: Arc<dyn PermissionRepository>,
     pub users: Arc<dyn UserRepository>,
     pub base_auths: Arc<dyn BaseAuthRepository>,
-    pub avatar_storage: Arc<dyn AvatarStorage>,
+    pub object_storage: Arc<dyn ObjectStorage>,
     pub api_keys: Arc<dyn ApiKeyRepository>,
 
     pub products: Arc<dyn ProductRepository>,
+    pub product_images: Arc<dyn ProductImageRepository>,
+    pub sku_images: Arc<dyn ProductSkuImageRepository>,
     pub variants: Arc<dyn ProductVariantRepository>,
     pub selections: Arc<dyn ProductVariantSelectionRepository>,
     pub skus: Arc<dyn ProductSkuRepository>,
@@ -100,8 +104,12 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     // Catalog
     let products: Arc<dyn ProductRepository> =
         Arc::new(PostgresProduct::new(pool.clone(), logger.clone()));
+    let product_images: Arc<dyn ProductImageRepository> =
+        Arc::new(PostgresProductImage::new(pool.clone(), logger.clone()));
     let variants: Arc<dyn ProductVariantRepository> =
         Arc::new(PostgresProductVariant::new(pool.clone(), logger.clone()));
+    let sku_images: Arc<dyn ProductSkuImageRepository> =
+        Arc::new(PostgresProductSkuImage::new(pool.clone(), logger.clone()));
     let selections: Arc<dyn ProductVariantSelectionRepository> = Arc::new(
         PostgresProductVariantSelection::new(pool.clone(), logger.clone()),
     );
@@ -119,13 +127,13 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         Arc::new(PostgresLocation::new(pool.clone(), logger.clone()));
 
     // Object storage is optional
-    let avatar_storage: Arc<dyn AvatarStorage> = match &drivers.object_storage {
-        Some(storage) => Arc::new(MinioAvatarStorage::new(
+    let object_storage: Arc<dyn ObjectStorage> = match &drivers.object_storage {
+        Some(storage) => Arc::new(MinioObjectStorage::new(
             storage.clone(),
             env,
             logger.clone(),
         )),
-        None => Arc::new(DisabledAvatarStorage),
+        None => Arc::new(DisabledObjectStorage),
     };
 
     Infrastructure {
@@ -136,9 +144,11 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         permissions,
         users,
         base_auths,
-        avatar_storage,
+        object_storage,
         api_keys,
         products,
+        product_images,
+        sku_images,
         variants,
         selections,
         skus,

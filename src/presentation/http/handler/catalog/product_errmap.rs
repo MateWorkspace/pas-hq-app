@@ -19,12 +19,27 @@ pub(crate) fn create_product_error(error: UsecaseError) -> ApiError {
         UsecaseError::Validation(ValidatorError::ProductDescriptionTooLong) => {
             ApiError::bad_request("PRODUCT_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
+        UsecaseError::Validation(ValidatorError::ProductCodeInvalid) => ApiError::bad_request(
+            "PRODUCT_CODE_INVALID",
+            "letters, digits, and . _ / + - only, at most 64 characters",
+        ),
+        UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
+            ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
+        }
         UsecaseError::Repository(RepositoryError::ProductBrandModelManufacturerConflict) => {
             ApiError::conflict(
                 "PRODUCT_ALREADY_EXISTS",
                 "A product with this brand, model, and manufacturer already exists.",
             )
         }
+        UsecaseError::Repository(RepositoryError::ProductCodeConflict) => ApiError::conflict(
+            "PRODUCT_CODE_CONFLICT",
+            "Another product already uses this code.",
+        ),
+        UsecaseError::Repository(RepositoryError::ProductBarcodeConflict) => ApiError::conflict(
+            "PRODUCT_BARCODE_CONFLICT",
+            "Another product already uses this barcode.",
+        ),
         UsecaseError::Repository(_) => ApiError::internal(
             "PRODUCT_CREATE_FAILED",
             "The product could not be created right now. Please try again.",
@@ -54,6 +69,13 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
         UsecaseError::Validation(ValidatorError::ProductDescriptionTooLong) => {
             ApiError::bad_request("PRODUCT_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
+        UsecaseError::Validation(ValidatorError::ProductCodeInvalid) => ApiError::bad_request(
+            "PRODUCT_CODE_INVALID",
+            "letters, digits, and . _ / + - only, at most 64 characters",
+        ),
+        UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
+            ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
+        }
         UsecaseError::Repository(RepositoryError::ProductNotFound) => ApiError::not_found(
             "PRODUCT_NOT_FOUND",
             "The product you tried to update does not exist.",
@@ -64,6 +86,14 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
                 "Another product already uses this brand, model, and manufacturer.",
             )
         }
+        UsecaseError::Repository(RepositoryError::ProductCodeConflict) => ApiError::conflict(
+            "PRODUCT_CODE_CONFLICT",
+            "Another product already uses this code.",
+        ),
+        UsecaseError::Repository(RepositoryError::ProductBarcodeConflict) => ApiError::conflict(
+            "PRODUCT_BARCODE_CONFLICT",
+            "Another product already uses this barcode.",
+        ),
         UsecaseError::Repository(_) => ApiError::internal(
             "PRODUCT_UPDATE_FAILED",
             "The product could not be updated right now. Please try again.",

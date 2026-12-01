@@ -10,6 +10,10 @@ pub struct CreateProductRequest {
     pub manufacturer: String,
     #[serde(default)]
     pub description: String,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub barcode: Option<String>,
 }
 
 impl From<CreateProductRequest> for CreateProduct {
@@ -19,10 +23,18 @@ impl From<CreateProductRequest> for CreateProduct {
             model: value.model,
             manufacturer: value.manufacturer,
             description: value.description,
+            code: value.code,
+            barcode: value.barcode,
         }
     }
 }
 
+/// A partial edit.
+///
+/// `code` and `barcode` are `Option<Option<String>>` and default to a missing outer
+/// layer, which lets JSON express all three states a PATCH needs: the key absent
+/// leaves the column alone, `null` clears it, and a string sets it. `Option<String>`
+/// alone could not tell "cleared" from "not mentioned".
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateProductRequest {
@@ -30,6 +42,10 @@ pub struct UpdateProductRequest {
     pub model: Option<String>,
     pub manufacturer: Option<String>,
     pub description: Option<String>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub code: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub barcode: Option<Option<String>>,
 }
 
 impl UpdateProductRequest {
@@ -40,8 +56,25 @@ impl UpdateProductRequest {
             model: self.model,
             manufacturer: self.manufacturer,
             description: self.description,
+            code: self.code.clone().flatten(),
+            set_code: self.code.is_some(),
+            barcode: self.barcode.clone().flatten(),
+            set_barcode: self.barcode.is_some(),
         }
     }
+}
+
+/// Read a field that is `null`, a value, or absent into three distinct states.
+///
+/// `#[serde(default)]` covers the absent case; this covers `null`, which would
+/// otherwise deserialize as `None` inside the outer `Option` and be indistinguishable
+/// from "not sent".
+fn double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 /// List filter with paging.
@@ -51,6 +84,8 @@ impl UpdateProductRequest {
 #[derive(Clone, Debug, Deserialize)]
 pub struct ListProductsQuery {
     pub brand_contains: Option<String>,
+    /// One term matched against the model, the code, and the barcode, so a scanned
+    /// barcode finds its product from the same box that takes a name.
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
     pub limit: u32,

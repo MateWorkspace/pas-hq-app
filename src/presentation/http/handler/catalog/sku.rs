@@ -47,9 +47,22 @@ async fn list_skus(
         .await
         .map_err(list_skus_error)?;
 
+    // One thumbnail per SKU, resolved together so the matrix is legible without a
+    // gallery request per row.
+    let ids: Vec<i64> = skus.iter().map(|sku| sku.id).collect();
+    let thumbnails = dependencies
+        .manage_sku_image
+        .sku_thumbnails(&context, ids)
+        .await
+        .unwrap_or_default();
+
     Ok(Json(
         skus.into_iter()
-            .map(crate::presentation::http::dto::response::catalog::sku)
+            .map(|sku| {
+                let mut response = crate::presentation::http::dto::response::catalog::sku(sku);
+                response.thumbnail_url = thumbnails.get(&response.id).cloned();
+                response
+            })
             .collect::<Vec<_>>(),
     ))
 }

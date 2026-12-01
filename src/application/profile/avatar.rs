@@ -3,11 +3,12 @@ use std::sync::Arc;
 use crate::domain::{
     contracts::{
         repository::user::{UpdateArgs, UserRepository},
-        storage::AvatarStorage,
+        storage::{ObjectScope, ObjectStorage},
         utility::Logger,
     },
     models::{
-        AppContext, RepositoryError, StorageError, UsecaseError, avatar, entity::User, logger::Meta,
+        AppContext, RepositoryError, StorageError, UsecaseError, entity::User, logger::Meta,
+        storage::avatar_key,
     },
     usecases::{
         UsecaseFuture,
@@ -35,14 +36,14 @@ const MAX_AVATAR_EDGE: u32 = 4096;
 /// account with no picture at all.
 pub struct AvatarManagement {
     users: Arc<dyn UserRepository>,
-    storage: Arc<dyn AvatarStorage>,
+    storage: Arc<dyn ObjectStorage>,
     logger: Arc<dyn Logger>,
 }
 
 impl AvatarManagement {
     pub fn new(
         users: Arc<dyn UserRepository>,
-        storage: Arc<dyn AvatarStorage>,
+        storage: Arc<dyn ObjectStorage>,
         logger: Arc<dyn Logger>,
     ) -> Self {
         Self {
@@ -190,12 +191,18 @@ impl ManageAvatar for AvatarManagement {
                 _ => "image/jpeg",
             };
 
-            let object_key = avatar::generate_key(extension);
+            let object_key = avatar_key(extension);
 
             // The object first: a row pointing at a missing object renders as a
             // broken image, which is worse than an old picture that still works.
             self.storage
-                .store(context, &object_key, input.content, content_type)
+                .store(
+                    context,
+                    ObjectScope::Avatar,
+                    &object_key,
+                    input.content,
+                    content_type,
+                )
                 .await?;
 
             let previous = self
@@ -214,7 +221,11 @@ impl ManageAvatar for AvatarManagement {
             if let Some(previous) = previous.filter(|previous| previous != &object_key) {
                 // Best effort: the account already shows the new picture, and a
                 // leftover object is a cleanup problem, not a failed upload.
-                if let Err(error) = self.storage.remove(context, &previous).await {
+                if let Err(error) = self
+                    .storage
+                    .remove(context, ObjectScope::Avatar, &previous)
+                    .await
+                {
                     self.logger.warn(
                         context,
                         "application/profile/avatar/upload",
@@ -227,7 +238,10 @@ impl ManageAvatar for AvatarManagement {
                 }
             }
 
-            let url = self.storage.presigned_url(context, &object_key).await?;
+            let url = self
+                .storage
+                .presigned_url(context, ObjectScope::Avatar, &object_key)
+                .await?;
 
             self.logger.info(
                 context,
@@ -261,7 +275,10 @@ impl ManageAvatar for AvatarManagement {
             // An object that will not delete is a cleanup problem, not a failed
             // removal: the account no longer references it either way.
             if let Some(previous) = previous
-                && let Err(error) = self.storage.remove(context, &previous).await
+                && let Err(error) = self
+                    .storage
+                    .remove(context, ObjectScope::Avatar, &previous)
+                    .await
             {
                 self.logger.warn(
                     context,
@@ -300,7 +317,11 @@ impl ManageAvatar for AvatarManagement {
 
             match avatar_path {
                 None => Ok(None),
-                Some(object_key) => match self.storage.presigned_url(context, &object_key).await {
+                Some(object_key) => match self
+                    .storage
+                    .presigned_url(context, ObjectScope::Avatar, &object_key)
+                    .await
+                {
                     Ok(url) => Ok(Some(url)),
                     Err(error) => {
                         // A missing URL must not break the profile page: the picture

@@ -14,6 +14,11 @@ pub struct ProductResponse {
     pub model: String,
     pub manufacturer: String,
     pub description: String,
+    pub code: Option<String>,
+    pub barcode: Option<String>,
+    /// Presigned URL of the position-0 image, or `None` when there is no cover.
+    /// Only the list and the detail read it; it is filled by the handler.
+    pub cover_url: Option<String>,
     pub audit: AuditResponse,
 }
 
@@ -46,6 +51,8 @@ pub struct SkuResponse {
     pub product_id: i64,
     pub selection_key: String,
     pub code: Option<String>,
+    /// Presigned URL of the position-0 image, or `None`.
+    pub thumbnail_url: Option<String>,
     pub audit: AuditResponse,
 }
 
@@ -82,6 +89,9 @@ pub(crate) fn product(value: Product) -> ProductResponse {
         model: value.model,
         manufacturer: value.manufacturer,
         description: value.description,
+        code: value.code,
+        barcode: value.barcode,
+        cover_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }
 }
@@ -111,6 +121,7 @@ pub(crate) fn sku(value: ProductSku) -> SkuResponse {
         product_id: value.product_id,
         selection_key: value.selection_key,
         code: value.code,
+        thumbnail_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }
 }
@@ -140,5 +151,28 @@ pub(crate) fn regeneration_plan(value: SkuRegenerationPlan) -> RegenerationPlanR
             .collect(),
         retained_keys: value.retained_keys,
         destroys_stock: value.destroys_stock,
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ImageResponse {
+    pub id: i64,
+    /// Presigned and short-lived; `None` when object storage is not configured.
+    pub url: Option<String>,
+    pub alt_text: String,
+    pub position: i32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ImageListResponse {
+    pub data: Vec<ImageResponse>,
+}
+
+pub(crate) fn image(value: crate::domain::usecases::catalog::image::ImageView) -> ImageResponse {
+    ImageResponse {
+        id: value.id,
+        url: value.url,
+        alt_text: value.alt_text,
+        position: value.position,
     }
 }

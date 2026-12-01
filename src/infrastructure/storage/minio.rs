@@ -5,12 +5,15 @@ use aws_sdk_s3::{Client, presigning::PresigningConfig};
 use crate::{
     composition::main::driver::ObjectStorageClient,
     domain::{
-        contracts::{storage::AvatarStorage, storage::StorageFuture, utility::Logger},
+        contracts::{
+            storage::{ObjectScope, ObjectStorage, StorageFuture},
+            utility::Logger,
+        },
         models::{AppContext, StorageError, app::AppEnv, logger::Meta},
     },
 };
 
-/// User avatars in a MinIO bucket.
+/// Objects in a MinIO bucket.
 ///
 /// The SDK clients arrive already built; the driver resolves endpoints and
 /// credentials, and this adapter only decides what to ask them for. That split is
@@ -27,17 +30,18 @@ use crate::{
 /// `signer` is configured from the base **without** its path prefix. The prefix is
 /// applied to the signed URL afterwards, because MinIO validates the path it
 /// receives — the path its gateway strips the prefix down to.
-pub struct MinioAvatarStorage {
+pub struct MinioObjectStorage {
     client: Client,
     signer: Client,
     bucket: String,
     base_prefix: String,
     avatar_prefix: String,
+    product_prefix: String,
     presign_ttl: std::time::Duration,
     logger: Arc<dyn Logger>,
 }
 
-impl MinioAvatarStorage {
+impl MinioObjectStorage {
     /// Wrap the driver's clients with the naming this store uses.
     pub fn new(storage: ObjectStorageClient, env: &AppEnv, logger: Arc<dyn Logger>) -> Self {
         Self {
@@ -46,13 +50,31 @@ impl MinioAvatarStorage {
             bucket: env.minio_bucket.clone(),
             base_prefix: env.minio_base_prefix.clone(),
             avatar_prefix: env.minio_avatar_prefix.clone(),
+            product_prefix: env.minio_product_prefix.clone(),
             presign_ttl: env.minio_presign_ttl,
             logger,
         }
     }
+
+    /// The folder an object of this scope lives in.
+    fn prefix(&self, scope: ObjectScope) -> &str {
+        match scope {
+            ObjectScope::Avatar => &self.avatar_prefix,
+            ObjectScope::ProductImage => &self.product_prefix,
+        }
+    }
+
+    /// The tag suffix for one operation, so a log line names what was attempted.
+    fn tag(operation: &str, scope: ObjectScope) -> String {
+        let kind = match scope {
+            ObjectScope::Avatar => "avatar",
+            ObjectScope::ProductImage => "product_image",
+        };
+        format!("infrastructure/storage/{kind}/{operation}")
+    }
 }
 
-impl AvatarStorage for MinioAvatarStorage {
+impl ObjectStorage for MinioObjectStorage {
     fn configured(&self) -> bool {
         true
     }
@@ -60,13 +82,15 @@ impl AvatarStorage for MinioAvatarStorage {
     fn store<'a>(
         &'a self,
         context: &'a AppContext,
+        scope: ObjectScope,
         key: &'a str,
         content: Vec<u8>,
         content_type: &'a str,
     ) -> StorageFuture<'a, ()> {
         Box::pin(async move {
-            let object = object_key(&self.avatar_prefix, key);
+            let object = object_key(self.prefix(scope), key);
             let length = content.len() as i64;
+            let tag = Self::tag("store", scope);
 
             self.client
                 .put_object()
@@ -82,8 +106,8 @@ impl AvatarStorage for MinioAvatarStorage {
                     // only its type reaches the log.
                     self.logger.error(
                         context,
-                        "infrastructure/storage/avatar/store",
-                        "avatar object could not be stored",
+                        &tag,
+                        "object could not be stored",
                         Some(&Meta::from([(
                             "error_code".into(),
                             StorageError::WriteFailed.code().into(),
@@ -94,8 +118,8 @@ impl AvatarStorage for MinioAvatarStorage {
                     // endpoint from a wrong key.
                     self.logger.error(
                         context,
-                        "infrastructure/storage/avatar/store",
-                        &format!("avatar write failed: {error}"),
+                        &tag,
+                        &format!("object write failed: {error}"),
                         None,
                     );
                     StorageError::WriteFailed
@@ -105,9 +129,15 @@ impl AvatarStorage for MinioAvatarStorage {
         })
     }
 
-    fn remove<'a>(&'a self, context: &'a AppContext, key: &'a str) -> StorageFuture<'a, ()> {
+    fn remove<'a>(
+        &'a self,
+        context: &'a AppContext,
+        scope: ObjectScope,
+        key: &'a str,
+    ) -> StorageFuture<'a, ()> {
         Box::pin(async move {
-            let object = object_key(&self.avatar_prefix, key);
+            let object = object_key(self.prefix(scope), key);
+            let tag = Self::tag("remove", scope);
 
             self.client
                 .delete_object()
@@ -118,8 +148,8 @@ impl AvatarStorage for MinioAvatarStorage {
                 .map_err(|_| {
                     self.logger.error(
                         context,
-                        "infrastructure/storage/avatar/remove",
-                        "avatar object could not be removed",
+                        &tag,
+                        "object could not be removed",
                         Some(&Meta::from([(
                             "error_code".into(),
                             StorageError::RemoveFailed.code().into(),
@@ -135,10 +165,11 @@ impl AvatarStorage for MinioAvatarStorage {
     fn presigned_url<'a>(
         &'a self,
         _context: &'a AppContext,
+        scope: ObjectScope,
         key: &'a str,
     ) -> StorageFuture<'a, String> {
         Box::pin(async move {
-            let object = object_key(&self.avatar_prefix, key);
+            let object = object_key(self.prefix(scope), key);
 
             let presigning = PresigningConfig::expires_in(self.presign_ttl)
                 .map_err(|_| StorageError::PresignFailed)?;

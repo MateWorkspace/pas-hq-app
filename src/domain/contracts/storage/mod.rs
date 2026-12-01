@@ -1,5 +1,5 @@
-pub mod avatar;
 mod future;
+pub mod object;
 
-pub use avatar::AvatarStorage;
 pub use future::StorageFuture;
+pub use object::{ObjectScope, ObjectStorage};

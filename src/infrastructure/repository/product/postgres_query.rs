@@ -2,10 +2,9 @@ use sqlx::{Postgres, QueryBuilder};
 
 use crate::domain::contracts::repository::product::{CreateArgs, ListArgs, UpdateArgs};
 
-use super::super::shared::query::{push_name_contains, push_pagination};
+use super::super::shared::query::{push_name_contains, push_name_contains_any, push_pagination};
 
-const COLUMNS: &str =
-    "id, brand, model, manufacturer, description, created_at, updated_at, created_by, updated_by";
+const COLUMNS: &str = "id, brand, model, manufacturer, description, code, barcode, created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -15,7 +14,7 @@ fn select() -> QueryBuilder<Postgres> {
 
 pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new(
-        "INSERT INTO products (brand, model, manufacturer, description, created_by) VALUES (",
+        "INSERT INTO products (brand, model, manufacturer, description, code, barcode, created_by) VALUES (",
     );
     {
         let mut values = query.separated(", ");
@@ -23,6 +22,8 @@ pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
         values.push_bind(input.model.clone());
         values.push_bind(input.manufacturer.clone());
         values.push_bind(input.description.clone());
+        values.push_bind(input.code.clone());
+        values.push_bind(input.barcode.clone());
         values.push_bind(input.created_by);
     }
     query.push(") RETURNING ").push(COLUMNS);
@@ -41,8 +42,9 @@ fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     if let Some(value) = &filter.brand_contains {
         push_name_contains(query, "brand", value);
     }
+    // The search box takes a model name or a scanned code, so all three match.
     if let Some(value) = &filter.name_contains {
-        push_name_contains(query, "model", value);
+        push_name_contains_any(query, &["model", "code", "barcode"], value);
     }
 }
 
@@ -65,6 +67,8 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         && input.model.is_none()
         && input.manufacturer.is_none()
         && input.description.is_none()
+        && !input.set_code
+        && !input.set_barcode
     {
         return find_by_id(id);
     }
@@ -85,6 +89,16 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         if let Some(value) = &input.description {
             sets.push("description = ")
                 .push_bind_unseparated(value.clone());
+        }
+        // `set_*` separates "leave it" from "write NULL": an optional column has
+        // two different absences and a bind alone cannot express both.
+        if input.set_code {
+            sets.push("code = ")
+                .push_bind_unseparated(input.code.clone());
+        }
+        if input.set_barcode {
+            sets.push("barcode = ")
+                .push_bind_unseparated(input.barcode.clone());
         }
         sets.push("updated_at = NOW()");
         sets.push("updated_by = ")

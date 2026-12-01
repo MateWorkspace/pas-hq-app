@@ -86,11 +86,12 @@ pub struct AppEnv {
     pub minio_base_url: String,
     pub minio_base_prefix: String,
     pub minio_avatar_prefix: String,
+    pub minio_product_prefix: String,
     pub minio_presign_ttl: Duration,
 }
 
 impl AppEnv {
-    /// True when object storage was configured, which enables avatars.
+    /// True when object storage was configured, which enables avatars and images.
     pub fn minio_enabled(&self) -> bool {
         !self.minio_uri.is_empty()
     }

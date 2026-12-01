@@ -17,7 +17,12 @@ nothing else: no gRPC listener, no worker, no queue.
   authorized by a permission check against the caller's role.
 - **Catalog.** Products, variant dimensions, the selectable values of each
   dimension, and SKUs — generated, never authored, and reconciled against a
-  product's variant design by an explicit regeneration.
+  product's variant design by an explicit regeneration. A product carries two
+  optional operational codes: an internal item code and a printed barcode.
+- **Pictures.** A product's global gallery and a per-SKU gallery, ordered by
+  position with the first entry as the cover. Objects live in MinIO and are served
+  through short-lived presigned URLs; deleting a product, deleting a SKU, or
+  regenerating SKUs removes the objects as well as the rows.
 - **Pricing.** One price row per SKU and currency, optionally scoped to a location.
   A `NULL` location is the global price; lookups fall back from the outlet
   override to the global row.
@@ -55,7 +60,7 @@ followed by the process environment, which wins. All use the `PASHQ_` prefix; se
 `.env.example` for the authoritative list.
 
 Object storage is optional and all-or-nothing: `PASHQ_MINIO_URI` decides whether
-avatars are enabled, and the API starts normally without it. Two endpoints are
+avatars and product pictures are enabled, and the API starts normally without it. Two endpoints are
 required because they serve different readers —
 
 | variable               | used for                                   |

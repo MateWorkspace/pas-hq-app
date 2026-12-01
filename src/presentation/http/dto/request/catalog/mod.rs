@@ -1,3 +1,4 @@
+pub mod image;
 pub mod price;
 pub mod product;
 pub mod sku;

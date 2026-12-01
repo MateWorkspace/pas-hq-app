@@ -99,6 +99,14 @@ fn classify_sqlstate(code: &str, constraint: Option<&str>) -> Option<RepositoryE
                 RepositoryError::ProductSkuSelectionConflict
             }
             Some("uq_product_skus_product_id_code") => RepositoryError::ProductSkuCodeConflict,
+            Some("uq_products_code") => RepositoryError::ProductCodeConflict,
+            Some("uq_products_barcode") => RepositoryError::ProductBarcodeConflict,
+            Some("uq_product_images_object_key" | "uq_product_sku_images_object_key") => {
+                RepositoryError::Conflict
+            }
+            Some(
+                "uq_product_images_product_id_position" | "uq_product_sku_images_sku_id_position",
+            ) => RepositoryError::ProductImagePositionConflict,
             Some("uq_product_sku_selections_sku_id_variant_selection_id") => {
                 RepositoryError::ProductSkuSelectionConflict
             }
@@ -119,6 +127,8 @@ fn classify_sqlstate(code: &str, constraint: Option<&str>) -> Option<RepositoryE
                 RepositoryError::ProductVariantNotFound
             }
             Some("fk_product_skus_product") => RepositoryError::ProductNotFound,
+            Some("fk_product_images_product") => RepositoryError::ProductNotFound,
+            Some("fk_product_sku_images_sku") => RepositoryError::ProductSkuNotFound,
             Some("fk_product_sku_selections_sku") => RepositoryError::ProductSkuNotFound,
             Some("fk_product_sku_selections_selection") => {
                 RepositoryError::ProductVariantSelectionNotFound
@@ -182,6 +192,21 @@ mod tests {
         assert!(matches!(
             classify_sqlstate("23505", Some("uq_locations_name")),
             Some(RepositoryError::LocationNameConflict)
+        ));
+        // The two operational codes have their own conflicts, so a form can say which
+        // one collided rather than "the product could not be saved".
+        assert!(matches!(
+            classify_sqlstate("23505", Some("uq_products_code")),
+            Some(RepositoryError::ProductCodeConflict)
+        ));
+        assert!(matches!(
+            classify_sqlstate("23505", Some("uq_products_barcode")),
+            Some(RepositoryError::ProductBarcodeConflict)
+        ));
+        // A gallery's deferred position constraint reports the same code.
+        assert!(matches!(
+            classify_sqlstate("23505", Some("uq_product_images_product_id_position")),
+            Some(RepositoryError::ProductImagePositionConflict)
         ));
     }
 

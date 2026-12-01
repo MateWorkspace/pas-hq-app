@@ -19,8 +19,8 @@ use pas_hq_app::{
                 SignInInput,
             },
             catalog::{
-                ManagePrice, ManageProduct, ManageSku, ManageVariant, ManageVariantSelection,
-                RegenerateProductSkus,
+                ManagePrice, ManageProduct, ManageProductImage, ManageSku, ManageSkuImage,
+                ManageVariant, ManageVariantSelection, RegenerateProductSkus,
             },
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
@@ -178,6 +178,8 @@ stub_usecase!(StubVariant);
 stub_usecase!(StubSelection);
 stub_usecase!(StubSku);
 stub_usecase!(StubRegenerate);
+stub_usecase!(StubProductImage);
+stub_usecase!(StubSkuImage);
 stub_usecase!(StubPrice);
 stub_usecase!(StubStockRead);
 stub_usecase!(StubStockAdjust);
@@ -470,6 +472,94 @@ impl RegenerateProductSkus for StubRegenerate {
     }
 }
 
+impl ManageProductImage for StubProductImage {
+    fn list_product_images<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::usecases::catalog::image::ImageView>> {
+        unreachable_repository()
+    }
+    fn upload_product_image<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: pas_hq_app::domain::usecases::catalog::image::UploadImage,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::catalog::image::ImageView> {
+        unreachable_repository()
+    }
+    fn update_product_image<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: Option<String>,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::catalog::image::ImageView> {
+        unreachable_repository()
+    }
+    fn reorder_product_images<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: Vec<i64>,
+    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::usecases::catalog::image::ImageView>> {
+        unreachable_repository()
+    }
+    fn remove_product_image<'a>(&'a self, _: &'a AppContext, _: i64) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+    fn product_covers<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Vec<i64>,
+    ) -> UsecaseFuture<'a, std::collections::HashMap<i64, String>> {
+        unreachable_repository()
+    }
+}
+
+impl ManageSkuImage for StubSkuImage {
+    fn list_sku_images<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::usecases::catalog::image::ImageView>> {
+        unreachable_repository()
+    }
+    fn upload_sku_image<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: pas_hq_app::domain::usecases::catalog::image::UploadImage,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::catalog::image::ImageView> {
+        unreachable_repository()
+    }
+    fn update_sku_image<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: Option<String>,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::catalog::image::ImageView> {
+        unreachable_repository()
+    }
+    fn reorder_sku_images<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: i64,
+        _: Vec<i64>,
+    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::usecases::catalog::image::ImageView>> {
+        unreachable_repository()
+    }
+    fn remove_sku_image<'a>(&'a self, _: &'a AppContext, _: i64) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+    fn sku_thumbnails<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Vec<i64>,
+    ) -> UsecaseFuture<'a, std::collections::HashMap<i64, String>> {
+        unreachable_repository()
+    }
+}
+
 impl ManagePrice for StubPrice {
     fn set_price<'a>(
         &'a self,
@@ -738,6 +828,8 @@ pub(crate) fn stub_dependencies() -> Dependencies {
         manage_variant: Arc::new(StubVariant),
         manage_variant_selection: Arc::new(StubSelection),
         manage_sku: Arc::new(StubSku),
+        manage_product_image: Arc::new(StubProductImage),
+        manage_sku_image: Arc::new(StubSkuImage),
         regenerate_product_skus: Arc::new(StubRegenerate),
         manage_price: Arc::new(StubPrice),
         get_stock: Arc::new(StubStockRead),

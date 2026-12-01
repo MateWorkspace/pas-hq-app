@@ -6,7 +6,7 @@ use crate::domain::{
             base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
             user::{UpdateArgs, UserRepository},
         },
-        storage::AvatarStorage,
+        storage::{ObjectScope, ObjectStorage},
         utility::Logger,
         validator::{AuthValidator, UserValidator},
     },
@@ -29,7 +29,7 @@ use crate::domain::{
 pub struct AccountManagement {
     users: Arc<dyn UserRepository>,
     base_auths: Arc<dyn BaseAuthRepository>,
-    storage: Arc<dyn AvatarStorage>,
+    storage: Arc<dyn ObjectStorage>,
     validator: Arc<dyn UserValidator>,
     auth_validator: Arc<dyn AuthValidator>,
     logger: Arc<dyn Logger>,
@@ -40,7 +40,7 @@ impl AccountManagement {
     pub fn new(
         users: Arc<dyn UserRepository>,
         base_auths: Arc<dyn BaseAuthRepository>,
-        storage: Arc<dyn AvatarStorage>,
+        storage: Arc<dyn ObjectStorage>,
         validator: Arc<dyn UserValidator>,
         auth_validator: Arc<dyn AuthValidator>,
         logger: Arc<dyn Logger>,
@@ -122,7 +122,11 @@ impl ManageAccount for AccountManagement {
             let avatar_url = match user.avatar_path.as_deref() {
                 None => None,
                 Some(_) if !self.storage.configured() => None,
-                Some(key) => match self.storage.presigned_url(context, key).await {
+                Some(key) => match self
+                    .storage
+                    .presigned_url(context, ObjectScope::Avatar, key)
+                    .await
+                {
                     Ok(url) => Some(url),
                     Err(error) => {
                         self.logger.warn(
@@ -282,7 +286,11 @@ impl ManageAccount for AccountManagement {
             let avatar_url = match user.avatar_path.as_deref() {
                 None => None,
                 Some(_) if !self.storage.configured() => None,
-                Some(key) => self.storage.presigned_url(context, key).await.ok(),
+                Some(key) => self
+                    .storage
+                    .presigned_url(context, ObjectScope::Avatar, key)
+                    .await
+                    .ok(),
             };
 
             self.logger.info(

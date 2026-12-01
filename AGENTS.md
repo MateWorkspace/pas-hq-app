@@ -67,7 +67,7 @@ that the schema cannot express. Keep them accurate — several of them (SKU
 identity, price fallback, movement snapshots, cascade semantics) are
 load-bearing.
 
-Fifteen tables, in dependency order:
+Seventeen tables, in dependency order:
 
 | Table                        | Purpose                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -78,10 +78,12 @@ Fifteen tables, in dependency order:
 | `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`.                                                                                   |
-| `products`                   | Product model identified by `(brand, model, manufacturer)`.                                                                                |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` and `barcode` are optional operational identifiers, unique when set.    |
+| `product_images`             | Global pictures of a product, ordered by `position`; position 0 is the cover.                                                              |
 | `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
 | `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
 | `product_skus`               | The sellable unit. `selection_key` is its deterministic identity.                                                                          |
+| `product_sku_images`         | Pictures of one SKU, ordered the same way; position 0 is the row thumbnail.                                                                |
 | `product_sku_selections`     | Binds one selection to one SKU. A SKU carries exactly one selection per variant; the application enforces that.                            |
 | `prices`                     | `amount` is exact `NUMERIC`. Two partial unique indexes implement scoping.                                                                 |
 | `inventories`                | Running balance per `(location_id, sku_id)`, unique.                                                                                       |
@@ -106,6 +108,21 @@ Fifteen tables, in dependency order:
   because its child count dropped, so deleting a variant or selection leaves
   SKUs in place. The application must recompute the valid key set and delete the
   SKUs whose key is not in it, inside the same transaction as the design change.
+- **Image rows cascade; objects do not.** `product_images` cascades from the
+  product and `product_sku_images` from the SKU, but the objects live in a bucket
+  the database cannot reach. Any path that deletes a product, deletes a SKU, or
+  regenerates SKUs must read the object keys **before** the delete and remove the
+  objects **after** the commit. A regeneration is the easy one to forget: the
+  removed half deletes SKUs, and their pictures go with them silently.
+  `uq_*_object_key` guarantees one object is never named by two rows, so removing
+  one row cannot blank another's picture.
+- **Gallery position is the order and the cover at once.** There is no
+  `is_cover` flag: position 0 is the cover, so choosing one is moving it to the
+  front. The `(owner_id, position)` unique constraints are
+  `DEFERRABLE INITIALLY DEFERRED` — a constraint, not an index, because only a
+  constraint can be deferred — so a reorder renumbers the whole gallery in one
+  `UPDATE`. A plain unique index would force every swap through a temporary
+  position.
 - **Movement snapshots.** `stock_movements` references are `ON DELETE SET NULL`
   and the row carries `sku_label`, `src_location_name`, and `dest_location_name`
   captured at write time, so history stays readable after its SKU or location is
@@ -233,9 +250,11 @@ RepositoryError>>`) and `Pagination`. Every method takes `&AppContext` first,
   `AppContextFactory`, and the transactor (`DbExecutor` + `Transactor`).
 - `contracts/caching/` — `Cache` (byte-oriented, async) and `ApiKeyClaimsCache`
   (typed on `AccessClaims`).
-- `contracts/storage/` — `AvatarStorage`: put, remove, and presign an object.
-  Its own group rather than a repository, because a repository is rows in a
-  database and this is bytes in a bucket.
+- `contracts/storage/` — `ObjectStorage`: put, remove, and presign an object,
+  taking an `ObjectScope` (`Avatar` or `ProductImage`) so the application names what
+  an object is and the adapter resolves the folder. Its own group rather than a
+  repository, because a repository is rows in a database and this is bytes in a
+  bucket.
 - `contracts/validator/` — one trait per group: `AuthValidator`,
   `RoleValidator`, `PermissionValidator`, `UserValidator`, `ProductValidator`,
   `LocationValidator`, `ApiKeyValidator`. Each method is `(&AppContext, &str) ->
@@ -244,16 +263,16 @@ Result<(), ValidatorError>`.
 **Usecases** — the application-facing surface. One trait per capability,
 grouped:
 
-| Group       | Traits                                                                                                          |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| `auth`      | `Session` (sign_in, validate_access, refresh, profile), `ApiKeyAuth` (validate_api_key)                         |
-| `access`    | `ManageRole`, `ManagePermission`, `ManageUser`, `ManageApiKey`                                                  |
-| `profile`   | `ManageAccount`, `ChangePassword`, `ManageOwnApiKey`                                                            |
-| `catalog`   | `ManageProduct`, `ManageVariant`, `ManageVariantSelection`, `ManageSku`, `RegenerateProductSkus`, `ManagePrice` |
-| `inventory` | `GetStock`, `AdjustStock`, `ListStock`, `ListMovements`, `RecordMovement`                                       |
-| `location`  | `ManageLocation`                                                                                                |
-| `misc`      | `CreateAppContext`                                                                                              |
-| `shared`    | `PermissionGuard`, `UsecaseFuture`, `Page`                                                                      |
+| Group       | Traits                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`      | `Session` (sign_in, validate_access, refresh, profile), `ApiKeyAuth` (validate_api_key)                                                                 |
+| `access`    | `ManageRole`, `ManagePermission`, `ManageUser`, `ManageApiKey`                                                                                          |
+| `profile`   | `ManageAccount`, `ChangePassword`, `ManageOwnApiKey`                                                                                                    |
+| `catalog`   | `ManageProduct`, `ManageVariant`, `ManageVariantSelection`, `ManageSku`, `RegenerateProductSkus`, `ManagePrice`, `ManageProductImage`, `ManageSkuImage` |
+| `inventory` | `GetStock`, `AdjustStock`, `ListStock`, `ListMovements`, `RecordMovement`                                                                               |
+| `location`  | `ManageLocation`                                                                                                                                        |
+| `misc`      | `CreateAppContext`                                                                                                                                      |
+| `shared`    | `PermissionGuard`, `UsecaseFuture`, `Page`                                                                                                              |
 
 Each trait is followed by its request/result structs. Requests express domain
 operations: they omit server-owned ids on create and immutable fields (slugs) on
@@ -359,7 +378,7 @@ use. It mirrors `domain/contracts/validator/`.
 
 **Object storage** — `storage/avatar/`:
 
-- `MinioAvatarStorage` is handed **two SDK clients by the driver, and they are
+- `MinioObjectStorage` is handed **two SDK clients by the driver, and they are
   not interchangeable**. Writes and deletes go through `PASHQ_MINIO_URI` over the
   private network; only read URLs are signed, against `PASHQ_MINIO_BASE_URL`.
   Signing a write would route every upload through the public gateway for no
@@ -373,11 +392,11 @@ use. It mirrors `domain/contracts/validator/`.
   endpoint makes the SDK sign a path MinIO never receives.
 - The bucket is never created by the application. A deployment provisions it once
   and the app fails loudly rather than inventing a second one.
-- Object storage is optional. Without `PASHQ_MINIO_URI`, `DisabledAvatarStorage`
+- Object storage is optional. Without `PASHQ_MINIO_URI`, `DisabledObjectStorage`
   answers `configured()` false and every operation reports `NotConfigured`, which
-  presentation turns into "avatars are not available" instead of a 500 that reads
-  like an outage.
-- A new object key per upload (`domain/models/avatar`) makes replacement safe: the
+  presentation turns into "not available" instead of a 500 that reads like an
+  outage.
+- A new object key per upload (`domain/models/storage`) makes replacement safe: the
   previous object keeps serving until its URL expires, so a reader never sees a
   half-written file, and a cached key is always a different key.
 
@@ -419,8 +438,11 @@ Hard rules:
   open one transaction and pass `Some(executor)` into every repository call.
 - **SKU regeneration owns the diff.** It computes the valid selection-key set,
   logs the plan (`created_count`, `removed_count`, `destroys_stock`), returns
-  early on `dry_run`, warns when stock would be destroyed, then deletes the
-  disappeared SKUs and inserts the new ones in one transaction. Variant and
+  early on `dry_run`, warns when stock would be destroyed, reads the image keys of
+  the SKUs it will remove, then deletes those SKUs and inserts the new ones in one
+  transaction, removing the objects afterwards. The image purge happens **after**
+  the commit and is best-effort: the row is already gone, so a failed removal is a
+  cleanup problem, not a failed regeneration. Variant and
   selection usecases deliberately do _not_ regenerate; they log that
   regeneration is now required.
 - **Cache invalidation is explicit.** Rotating, disabling, or deleting an API
@@ -543,6 +565,12 @@ GET    /products/{id}                PATCH  /products/{id}
 DELETE /products/{id}
 GET    /products/{id}/variants
 GET    /products/{id}/skus           POST   /products/{id}/skus/regenerate
+GET    /products/{id}/images         POST   /products/{id}/images
+PUT    /products/{id}/images/order
+PATCH  /product-images/{id}          DELETE /product-images/{id}
+GET    /skus/{id}/images             POST   /skus/{id}/images
+PUT    /skus/{id}/images/order
+PATCH  /sku-images/{id}              DELETE /sku-images/{id}
 POST   /variants                     PATCH  /variants/{id}
 DELETE /variants/{id}
 GET    /variants/{id}/selections
@@ -566,6 +594,26 @@ POST   /locations/{id}/deactivate
 
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
+
+**Products carry two operational codes.** `code` is the internal item code a label
+prints or an import matches; `barcode` is the EAN/UPC on the packaging. Both are
+optional and unique across the catalog when set — `NULL` is distinct in a unique
+index, so no partial index is needed. `PATCH /v1/products/{id}` distinguishes
+"leave it alone" from "clear it" because the DTO reads the field as
+`Option<Option<String>>`: an absent key is unchanged, `null` clears, a string sets.
+`product_skus.code` is separate and stays the per-combination barcode.
+
+**Image uploads are multipart on both owners.** `POST /v1/products/{id}/images`
+and `POST /v1/skus/{id}/images` take an `image` part and an optional `alt_text`
+part. Every response image carries a presigned `url`; a list row carries a
+`cover_url` and a SKU carries a `thumbnail_url`, so a table is legible without a
+gallery request per row. Reordering takes a full permutation of the gallery's ids
+and rejects a partial one with `PRODUCT_IMAGE_ORDER_INVALID`.
+
+The router installs `DefaultBodyLimit::max(6 MiB)`. Multipart is **not** covered by
+axum's 2 MB extractor limit — it reads the body as a stream, so without the layer an
+upload of any size is buffered before a handler sees it, and the per-handler size
+check only runs after that.
 
 ### Composition
 
@@ -682,6 +730,7 @@ enabled; the rest are required once it is set.
 | `PASHQ_MINIO_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
 | `PASHQ_MINIO_REGION`         | `us-east-1` |                                                             |
 | `PASHQ_MINIO_AVATAR_PREFIX`  | `avatars`   | folder inside the bucket                                    |
+| `PASHQ_MINIO_PRODUCT_PREFIX` | `products`  | folder for product and SKU image objects                    |
 | `PASHQ_MINIO_PRESIGN_TTL_MS` | `3600000`   | how long a signed URL stays valid                           |
 
 ### Versioning Convention

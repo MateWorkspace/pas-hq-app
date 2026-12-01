@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::{Router, middleware};
+use axum::{Router, extract::DefaultBodyLimit, middleware};
 
 use super::{Dependencies, dto::response::error::ApiError, handler, middleware::context};
 use crate::domain::models::AppInfo;
@@ -46,6 +46,11 @@ pub fn router(dependencies: Dependencies, app_info: AppInfo) -> Router {
         Router::new()
             .merge(public)
             .merge(protected)
+            // Multipart is not covered by axum's 2 MB extractor limit: it reads the
+            // body as a stream, so without this layer an upload of any size is
+            // buffered before the handler ever sees it. 6 MB leaves room for the
+            // boundary and part headers around a 5 MB image.
+            .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
             .fallback(not_found)
             .method_not_allowed_fallback(method_not_allowed)
             .with_state(state),

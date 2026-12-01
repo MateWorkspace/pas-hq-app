@@ -4,7 +4,9 @@ use crate::{
     application::{
         access::{ApiKeyManagement, PermissionManagement, RoleManagement, UserManagement},
         auth::{ApiKeyAuthentication, SessionUsecase},
-        catalog::{PriceManagement, ProductManagement, SkuManagement, VariantManagement},
+        catalog::{
+            ImageManagement, PriceManagement, ProductManagement, SkuManagement, VariantManagement,
+        },
         inventory::StockManagement,
         location::LocationManagement,
         misc::{AppContextCreator, RolePermissionGuard},
@@ -17,8 +19,8 @@ use crate::{
             access::{ManageApiKey, ManagePermission, ManageRole, ManageUser},
             auth::{ApiKeyAuth, Session},
             catalog::{
-                ManagePrice, ManageProduct, ManageSku, ManageVariant, ManageVariantSelection,
-                RegenerateProductSkus,
+                ManagePrice, ManageProduct, ManageProductImage, ManageSku, ManageSkuImage,
+                ManageVariant, ManageVariantSelection, RegenerateProductSkus,
             },
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
@@ -54,6 +56,8 @@ pub struct Application {
     pub manage_variant: Arc<dyn ManageVariant>,
     pub manage_variant_selection: Arc<dyn ManageVariantSelection>,
     pub manage_sku: Arc<dyn ManageSku>,
+    pub manage_product_image: Arc<dyn ManageProductImage>,
+    pub manage_sku_image: Arc<dyn ManageSkuImage>,
     pub regenerate_product_skus: Arc<dyn RegenerateProductSkus>,
     pub manage_price: Arc<dyn ManagePrice>,
 
@@ -140,14 +144,14 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
 
     let manage_avatar: Arc<dyn ManageAvatar> = Arc::new(AvatarManagement::new(
         infrastructure.users.clone(),
-        infrastructure.avatar_storage.clone(),
+        infrastructure.object_storage.clone(),
         logger.clone(),
     ));
 
     let manage_account: Arc<dyn ManageAccount> = Arc::new(AccountManagement::new(
         infrastructure.users.clone(),
         infrastructure.base_auths.clone(),
-        infrastructure.avatar_storage.clone(),
+        infrastructure.object_storage.clone(),
         infrastructure.user_validator.clone(),
         infrastructure.auth_validator.clone(),
         logger.clone(),
@@ -170,6 +174,9 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
 
     let manage_product: Arc<dyn ManageProduct> = Arc::new(ProductManagement::new(
         infrastructure.products.clone(),
+        infrastructure.product_images.clone(),
+        infrastructure.sku_images.clone(),
+        infrastructure.object_storage.clone(),
         permission_guard.clone(),
         infrastructure.product_validator.clone(),
         logger.clone(),
@@ -186,6 +193,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
 
     let skus = Arc::new(SkuManagement::new(
         infrastructure.skus.clone(),
+        infrastructure.sku_images.clone(),
+        infrastructure.object_storage.clone(),
         infrastructure.variants.clone(),
         infrastructure.selections.clone(),
         infrastructure.inventories.clone(),
@@ -195,6 +204,19 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     ));
     let manage_sku: Arc<dyn ManageSku> = skus.clone();
     let regenerate_product_skus: Arc<dyn RegenerateProductSkus> = skus;
+
+    let images = Arc::new(ImageManagement::new(
+        infrastructure.products.clone(),
+        infrastructure.product_images.clone(),
+        infrastructure.skus.clone(),
+        infrastructure.sku_images.clone(),
+        infrastructure.object_storage.clone(),
+        permission_guard.clone(),
+        infrastructure.product_validator.clone(),
+        logger.clone(),
+    ));
+    let manage_product_image: Arc<dyn ManageProductImage> = images.clone();
+    let manage_sku_image: Arc<dyn ManageSkuImage> = images;
 
     let manage_price: Arc<dyn ManagePrice> = Arc::new(PriceManagement::new(
         infrastructure.prices.clone(),
@@ -238,6 +260,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         manage_variant,
         manage_variant_selection,
         manage_sku,
+        manage_product_image,
+        manage_sku_image,
         regenerate_product_skus,
         manage_price,
         get_stock,

@@ -2,6 +2,11 @@ Table products [headercolor: #F97316] {
     Note: '''
 A product model identified by brand, model, and manufacturer. Variants, their
 selections, and concrete SKUs live in child tables.
+
+code and barcode are the operational identifiers: what a label prints, what a
+counter scans, what an import matches. Both are optional and unique across the
+catalog when set — NULL is distinct in a unique index, so no partial index is
+needed. Neither is a join key; product_skus.code is the per-combination barcode.
 '''
 
     id           BIGINT      [pk, increment]
@@ -9,6 +14,8 @@ selections, and concrete SKUs live in child tables.
     model        TEXT        [not null]
     manufacturer TEXT        [not null]
     description  TEXT        [not null, default: '']
+    code         TEXT        [note: 'Optional internal item code for operations. Unique across the catalog when set.']
+    barcode      TEXT        [note: 'Optional EAN/UPC. A SKU-specific barcode belongs in product_skus.code.']
     created_at   timestamptz [not null, default: `NOW()`]
     updated_at   timestamptz
     created_by   BIGINT
@@ -16,6 +23,8 @@ selections, and concrete SKUs live in child tables.
 
     Indexes {
         (brand, model, manufacturer) [unique, name: 'uq_products_brand_model_manufacturer']
+        code                         [unique, name: 'uq_products_code']
+        barcode                      [unique, name: 'uq_products_barcode']
     }
 }
 
@@ -151,5 +160,69 @@ overwritten in place.
     Indexes {
         (sku_id, currency) [unique, name: 'uq_prices_global', note: 'Partial unique index: WHERE location_id IS NULL']
         (sku_id, currency, location_id) [unique, name: 'uq_prices_location', note: 'Partial unique index: WHERE location_id IS NOT NULL']
+    }
+}
+
+Table product_images [headercolor: #F97316] {
+    Note: '''
+Global pictures of a product, ordered by position. Position 0 is the cover, which
+the catalog list shows as a thumbnail — there is no is_cover flag, so choosing a
+cover and reordering are one action and cannot disagree.
+
+Replacing a picture mints a new object_key: the previous object keeps serving until
+its URL expires, so a reader never sees a half-written file, and a browser cache is
+defeated because the key changed.
+
+Rows cascade from product_id, but the objects live in a bucket the database cannot
+reach. The application must read object_key before any product delete and remove the
+objects after the commit. uq_product_images_object_key guarantees one object is never
+named twice, so removing one row cannot blank another's picture.
+
+uq_product_images_product_id_position is DEFERRABLE INITIALLY DEFERRED so a reorder
+can renumber the whole gallery in one UPDATE; a plain index would force every swap
+through a temporary position.
+'''
+
+    id         BIGINT      [pk, increment]
+    product_id BIGINT      [not null]
+    object_key TEXT        [not null]
+    alt_text   TEXT        [not null, default: '']
+    position   INTEGER     [not null, note: '0 is the cover.']
+    created_at timestamptz [not null, default: `NOW()`]
+    updated_at timestamptz
+    created_by BIGINT
+    updated_by BIGINT
+
+    Indexes {
+        object_key            [unique, name: 'uq_product_images_object_key']
+        (product_id, position) [unique, name: 'uq_product_images_product_id_position', note: 'DEFERRABLE INITIALLY DEFERRED']
+    }
+}
+
+Table product_sku_images [headercolor: #F59E0B] {
+    Note: '''
+Pictures of one SKU — the exact variant selection combination, such as Black 128GB.
+Position 0 is the row thumbnail. Same key and ordering rules as product_images.
+
+These rows cascade from sku_id, and SKUs are regenerated whenever a product's variant
+design changes. The application must therefore collect object keys before ANY SKU
+delete — a manual delete or the removed half of a regeneration — and purge the
+objects after the commit. Skipping that step leaves the bucket accumulating objects
+no row names, and nothing complains.
+'''
+
+    id         BIGINT      [pk, increment]
+    sku_id     BIGINT      [not null]
+    object_key TEXT        [not null]
+    alt_text   TEXT        [not null, default: '']
+    position   INTEGER     [not null, note: '0 is the row thumbnail.']
+    created_at timestamptz [not null, default: `NOW()`]
+    updated_at timestamptz
+    created_by BIGINT
+    updated_by BIGINT
+
+    Indexes {
+        object_key        [unique, name: 'uq_product_sku_images_object_key']
+        (sku_id, position) [unique, name: 'uq_product_sku_images_sku_id_position', note: 'DEFERRABLE INITIALLY DEFERRED']
     }
 }

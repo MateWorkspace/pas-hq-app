@@ -56,16 +56,26 @@ pub struct CreateArgs {
     pub model: String,
     pub manufacturer: String,
     pub description: String,
+    pub code: Option<String>,
+    pub barcode: Option<String>,
     pub created_by: Option<i64>,
 }
 
 /// Fields left `None` are unchanged.
+///
+/// The optional columns need a second pair of flags. `None` alone cannot say whether
+/// the caller wants the code left alone or set to NULL, and those are different
+/// requests: one edits a description, the other removes a barcode.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UpdateArgs {
     pub brand: Option<String>,
     pub model: Option<String>,
     pub manufacturer: Option<String>,
     pub description: Option<String>,
+    pub code: Option<String>,
+    pub set_code: bool,
+    pub barcode: Option<String>,
+    pub set_barcode: bool,
     pub updated_by: Option<i64>,
 }
 

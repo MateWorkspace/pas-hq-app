@@ -30,6 +30,8 @@ pub struct Dependencies {
     pub manage_variant: Arc<dyn crate::domain::usecases::catalog::ManageVariant>,
     pub manage_variant_selection: Arc<dyn crate::domain::usecases::catalog::ManageVariantSelection>,
     pub manage_sku: Arc<dyn crate::domain::usecases::catalog::ManageSku>,
+    pub manage_product_image: Arc<dyn crate::domain::usecases::catalog::ManageProductImage>,
+    pub manage_sku_image: Arc<dyn crate::domain::usecases::catalog::ManageSkuImage>,
     pub regenerate_product_skus: Arc<dyn crate::domain::usecases::catalog::RegenerateProductSkus>,
     pub manage_price: Arc<dyn crate::domain::usecases::catalog::ManagePrice>,
 

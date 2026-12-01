@@ -37,8 +37,14 @@ pub struct CreateProduct {
     pub model: String,
     pub manufacturer: String,
     pub description: String,
+    /// Internal item code. An empty string is stored as absent.
+    pub code: Option<String>,
+    /// Printed barcode. An empty string is stored as absent.
+    pub barcode: Option<String>,
 }
 
+/// A partial edit. `Option<String>` leaves a field alone; the `set_*` flag says the
+/// caller sent it, and a `None` value under a set flag clears the column.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UpdateProduct {
     pub id: i64,
@@ -46,6 +52,10 @@ pub struct UpdateProduct {
     pub model: Option<String>,
     pub manufacturer: Option<String>,
     pub description: Option<String>,
+    pub code: Option<String>,
+    pub set_code: bool,
+    pub barcode: Option<String>,
+    pub set_barcode: bool,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

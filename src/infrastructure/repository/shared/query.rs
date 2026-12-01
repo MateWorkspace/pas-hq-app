@@ -15,6 +15,34 @@ pub(crate) fn push_name_contains(
         .push(" ESCAPE '\\'");
 }
 
+/// `AND (a ILIKE ? OR b ILIKE ? ...)` for one term matched against several columns.
+///
+/// The search box is one field that accepts a model name or a scanned code, so the
+/// filter is one term over three columns. The `AND` is inside the group, so adding a
+/// filter never changes how the others combine.
+pub(crate) fn push_name_contains_any(
+    query: &mut QueryBuilder<Postgres>,
+    columns: &[&'static str],
+    value: &str,
+) {
+    if columns.is_empty() {
+        return;
+    }
+
+    query.push(" AND (");
+    for (index, column) in columns.iter().enumerate() {
+        if index > 0 {
+            query.push(" OR ");
+        }
+        query
+            .push(*column)
+            .push(" ILIKE ")
+            .push_bind(contains_pattern(value))
+            .push(" ESCAPE '\\'");
+    }
+    query.push(")");
+}
+
 pub(crate) fn push_pagination(query: &mut QueryBuilder<Postgres>, pagination: Pagination) {
     query
         .push(" LIMIT ")

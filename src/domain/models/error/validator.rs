@@ -52,6 +52,9 @@ pub enum ValidatorError {
     ProductModelInvalid,
     ProductManufacturerInvalid,
     ProductDescriptionTooLong,
+    ProductCodeInvalid,
+    ProductBarcodeInvalid,
+    ImageAltTextTooLong,
 }
 
 impl ValidatorError {
@@ -96,6 +99,9 @@ impl ValidatorError {
             Self::ProductModelInvalid => "PRODUCT_MODEL_INVALID",
             Self::ProductManufacturerInvalid => "PRODUCT_MANUFACTURER_INVALID",
             Self::ProductDescriptionTooLong => "PRODUCT_DESCRIPTION_TOO_LONG",
+            Self::ProductCodeInvalid => "PRODUCT_CODE_INVALID",
+            Self::ProductBarcodeInvalid => "PRODUCT_BARCODE_INVALID",
+            Self::ImageAltTextTooLong => "IMAGE_ALT_TEXT_TOO_LONG",
         }
     }
 }
@@ -142,6 +148,9 @@ impl fmt::Display for ValidatorError {
             Self::ProductModelInvalid => "product model is invalid",
             Self::ProductManufacturerInvalid => "product manufacturer is invalid",
             Self::ProductDescriptionTooLong => "product description is too long",
+            Self::ProductCodeInvalid => "product code is invalid",
+            Self::ProductBarcodeInvalid => "product barcode is invalid",
+            Self::ImageAltTextTooLong => "image alt text is too long",
         })
     }
 }

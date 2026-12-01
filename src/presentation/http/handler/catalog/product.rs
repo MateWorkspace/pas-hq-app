@@ -75,9 +75,17 @@ async fn update_product(
         .await
         .map_err(update_product_error)?;
 
-    Ok(Json(
-        crate::presentation::http::dto::response::catalog::product(product),
-    ))
+    let mut response = crate::presentation::http::dto::response::catalog::product(product);
+    // The detail page has its own gallery call; the cover here saves one request on
+    // first paint and is the same object the gallery would list first.
+    response.cover_url = dependencies
+        .manage_product_image
+        .product_covers(&context, vec![response.id])
+        .await
+        .ok()
+        .and_then(|mut covers| covers.remove(&response.id));
+
+    Ok(Json(response))
 }
 
 async fn delete_product(
@@ -113,12 +121,28 @@ async fn list_products(
 
     let products_total = products.total;
 
+    // One presign per row that has a cover, resolved in a single usecase call so the
+    // mapper stays pure. A presign failure drops that row's cover rather than the
+    // page, which is why the map is empty-valued on failure rather than an error.
+    let ids: Vec<i64> = products.items.iter().map(|product| product.id).collect();
+    let covers = dependencies
+        .manage_product_image
+        .product_covers(&context, ids)
+        .await
+        .unwrap_or_default();
+
+    let data = products
+        .items
+        .into_iter()
+        .map(|product| {
+            let mut response = crate::presentation::http::dto::response::catalog::product(product);
+            response.cover_url = covers.get(&response.id).cloned();
+            response
+        })
+        .collect();
+
     Ok(Json(ProductListResponse {
-        data: products
-            .items
-            .into_iter()
-            .map(crate::presentation::http::dto::response::catalog::product)
-            .collect(),
+        data,
         page: PageResponse::new(page, products_total),
     }))
 }
@@ -136,7 +160,15 @@ async fn get_product(
         .await
         .map_err(get_product_error)?;
 
-    Ok(Json(
-        crate::presentation::http::dto::response::catalog::product(product),
-    ))
+    let mut response = crate::presentation::http::dto::response::catalog::product(product);
+    // The detail page has its own gallery call; the cover here saves one request on
+    // first paint and is the same object the gallery would list first.
+    response.cover_url = dependencies
+        .manage_product_image
+        .product_covers(&context, vec![response.id])
+        .await
+        .ok()
+        .and_then(|mut covers| covers.remove(&response.id));
+
+    Ok(Json(response))
 }

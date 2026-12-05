@@ -1,4 +1,4 @@
-use std::{future::Future, io, process::ExitCode, sync::Arc, time::Duration};
+use std::{error::Error, future::Future, io, process::ExitCode, sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 use tokio::{net::TcpListener, sync::watch, time::timeout};
@@ -58,15 +58,43 @@ fn report(
             ExitCode::SUCCESS
         }
         Err(error) => {
+            // A stage name alone says nothing an operator can act on: the cause is in
+            // the source chain. Report the whole chain once, here, instead of asking
+            // every layer to repeat the same detail.
             logger.error(
                 context,
                 "composition/launch",
                 "service failed",
-                Some(&Meta::from([("reason".into(), error.to_string().into())])),
+                Some(&Meta::from([("reason".into(), chain(&error).into())])),
             );
             ExitCode::FAILURE
         }
     }
+}
+
+/// Render an error and every source beneath it as one readable line.
+///
+/// Layers wrap the same failure, so a cause already spelled out by its parent is
+/// dropped: `sqlx` prefixes its source with `error returned from database:`, and
+/// repeating the bare message after it adds nothing. This is diagnostic text only —
+/// a rejected value or credential must never reach it, which is why the layers below
+/// redact.
+fn chain(error: &(dyn Error + 'static)) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut current: Option<&(dyn Error + 'static)> = Some(error);
+
+    while let Some(error) = current {
+        let message = error.to_string();
+        let repeated = parts
+            .last()
+            .is_some_and(|previous| previous.contains(&message));
+        if !repeated {
+            parts.push(message);
+        }
+        current = error.source();
+    }
+
+    parts.join(": ")
 }
 
 /// One attempt at serving: wire, migrate, bind, serve, drain.
@@ -263,4 +291,84 @@ pub enum LaunchError {
 
     #[error("service shutdown exceeded its deadline")]
     ShutdownTimeout,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{error::Error, fmt, io};
+
+    use super::chain;
+
+    #[derive(Debug)]
+    struct Stage(&'static str);
+
+    impl fmt::Display for Stage {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str(self.0)
+        }
+    }
+
+    impl Error for Stage {}
+
+    #[derive(Debug)]
+    struct Wrapped {
+        message: &'static str,
+        source: Box<dyn Error>,
+    }
+
+    impl fmt::Display for Wrapped {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str(self.message)
+        }
+    }
+
+    impl Error for Wrapped {
+        fn source(&self) -> Option<&(dyn Error + 'static)> {
+            Some(self.source.as_ref())
+        }
+    }
+
+    #[test]
+    fn a_chain_names_every_cause() {
+        let error = Wrapped {
+            message: "could not initialize infrastructure",
+            source: Box::new(Wrapped {
+                message: "could not connect to the configured PostgreSQL database",
+                source: Box::new(io::Error::other("connection refused")),
+            }),
+        };
+
+        assert_eq!(
+            chain(&error),
+            "could not initialize infrastructure: could not connect to the configured PostgreSQL \
+             database: connection refused"
+        );
+    }
+
+    /// A layer that repeats its source adds no information, so it is dropped rather
+    /// than printed twice. `sqlx` says `error returned from database: <message>`, then
+    /// offers `<message>` again as its source.
+    #[test]
+    fn a_source_already_spelled_out_is_collapsed() {
+        let error = Wrapped {
+            message: "error returned from database: database \"pas_hq\" does not exist",
+            source: Box::new(Stage("database \"pas_hq\" does not exist")),
+        };
+
+        assert_eq!(
+            chain(&error),
+            "error returned from database: database \"pas_hq\" does not exist"
+        );
+    }
+
+    /// Identical messages are still printed once, not dropped entirely.
+    #[test]
+    fn distinct_causes_are_all_kept() {
+        let error = Wrapped {
+            message: "outer",
+            source: Box::new(Stage("inner")),
+        };
+
+        assert_eq!(chain(&error), "outer: inner");
+    }
 }

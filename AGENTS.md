@@ -686,6 +686,14 @@ up as a `shutdown exceeded its deadline` line fifteen seconds after a clean star
 shutdown exits zero; every failure exits non-zero. Lifecycle logs never dump
 settings, passwords, connection strings, or request data.
 
+A failure is logged once, at the top, as the whole source chain: `report` walks
+`Error::source` and joins the causes with `: `. That is what turns a bare
+`could not initialize infrastructure` into the actual reason, such as a missing
+database. A cause already spelled out by its parent is dropped, because `sqlx`
+prefixes its source with `error returned from database:` and repeating the bare
+message after it adds nothing. Only diagnostic text is joined — the layers below
+redact values and credentials, so nothing sensitive can enter the chain.
+
 ### Environment Variables
 
 Configuration is read in exactly one place: `src/config/env.rs`. Nothing else

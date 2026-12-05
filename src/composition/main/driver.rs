@@ -145,7 +145,7 @@ async fn object_storage(
 
     Ok(Some(ObjectStorageClient {
         client,
-        signer: s3_client(&env.s3_base_url, &env.s3_region, &credentials),
+        signer: s3_client(&env.s3_base_url_replace, &env.s3_region, &credentials),
     }))
 }
 

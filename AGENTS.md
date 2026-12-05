@@ -380,7 +380,7 @@ use. It mirrors `domain/contracts/validator/`.
 
 - `S3ObjectStorage` is handed **two SDK clients by the driver, and they are
   not interchangeable**. Writes and deletes go through `PASHQ_S3_URI` over the
-  private network; only read URLs are signed, against `PASHQ_S3_BASE_URL`.
+  private network; only read URLs are signed, against `PASHQ_S3_BASE_URL_REPLACE`.
   Signing a write would route every upload through the public gateway for no
   benefit, and signing against the private endpoint produces a URL no browser can
   reach. The adapter chooses what to ask a client for; it never resolves an
@@ -729,7 +729,7 @@ enabled; the rest are required once it is set.
 | Variable                     | Default     | Notes                                                       |
 | ---------------------------- | ----------- | ----------------------------------------------------------- |
 | `PASHQ_S3_URI`            | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
-| `PASHQ_S3_BASE_URL`       | —           | public base for signed URLs; its path is the gateway prefix |
+| `PASHQ_S3_BASE_URL_REPLACE`       | —           | public base for signed URLs; its path is the gateway prefix |
 | `PASHQ_S3_ACCESS_KEY`     | —           | required when the uri is set                                |
 | `PASHQ_S3_SECRET_KEY`     | —           | required when the uri is set                                |
 | `PASHQ_S3_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |

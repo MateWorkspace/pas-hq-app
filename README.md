@@ -67,10 +67,10 @@ required because they serve different readers —
 | variable               | used for                                   |
 | ---------------------- | ------------------------------------------ |
 | `PASHQ_S3_URI`      | reads and writes, over the private network |
-| `PASHQ_S3_BASE_URL` | signing the link a browser follows         |
+| `PASHQ_S3_BASE_URL_REPLACE` | signing the link a browser follows         |
 
 A presigned URL cannot survive a path rewrite, so the gateway must strip
-`PASHQ_S3_BASE_URL`'s path rather than the app omitting it. See `AGENTS.md`.
+`PASHQ_S3_BASE_URL_REPLACE`'s path rather than the app omitting it. See `AGENTS.md`.
 
 ## Deployment
 

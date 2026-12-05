@@ -83,7 +83,7 @@ pub struct AppEnv {
     pub s3_secret_key: String,
     pub s3_bucket: String,
     pub s3_region: String,
-    pub s3_base_url: String,
+    pub s3_base_url_replace: String,
     pub s3_base_prefix: String,
     pub s3_avatar_prefix: String,
     pub s3_product_prefix: String,

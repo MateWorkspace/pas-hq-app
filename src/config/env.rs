@@ -45,7 +45,7 @@ const S3_ACCESS_KEY: &str = "PASHQ_S3_ACCESS_KEY";
 const S3_SECRET_KEY: &str = "PASHQ_S3_SECRET_KEY";
 const S3_BUCKET: &str = "PASHQ_S3_BUCKET";
 const S3_REGION: &str = "PASHQ_S3_REGION";
-const S3_BASE_URL: &str = "PASHQ_S3_BASE_URL";
+const S3_BASE_URL: &str = "PASHQ_S3_BASE_URL_REPLACE";
 const S3_AVATAR_PREFIX: &str = "PASHQ_S3_AVATAR_PREFIX";
 const S3_PRODUCT_PREFIX: &str = "PASHQ_S3_PRODUCT_PREFIX";
 const S3_PRESIGN_TTL: &str = "PASHQ_S3_PRESIGN_TTL_MS";
@@ -238,7 +238,7 @@ fn from_sources(
     let s3_secret_key = required(S3_SECRET_KEY, get(S3_SECRET_KEY, Some(""))?)?;
     let s3_bucket = required(S3_BUCKET, get(S3_BUCKET, Some(""))?)?;
 
-    let (s3_base_url, s3_base_prefix) = base_url(S3_BASE_URL, get(S3_BASE_URL, Some(""))?)?;
+    let (s3_base_url_replace, s3_base_prefix) = base_url(S3_BASE_URL, get(S3_BASE_URL, Some(""))?)?;
 
     let s3_avatar_prefix = folder(S3_AVATAR_PREFIX, get(S3_AVATAR_PREFIX, Some("avatars"))?)?;
     let s3_product_prefix = folder(S3_PRODUCT_PREFIX, get(S3_PRODUCT_PREFIX, Some("products"))?)?;
@@ -271,7 +271,7 @@ fn from_sources(
         s3_secret_key,
         s3_bucket: bucket_name(s3_bucket)?,
         s3_region: nonblank(S3_REGION, get(S3_REGION, Some("us-east-1"))?)?,
-        s3_base_url,
+        s3_base_url_replace,
         s3_base_prefix,
         s3_avatar_prefix,
         s3_product_prefix,
@@ -487,7 +487,7 @@ mod tests {
 
         assert!(env.s3_enabled());
         assert_eq!(env.s3_uri, "http://127.0.0.1:9000");
-        assert_eq!(env.s3_base_url, "https://gateway.test");
+        assert_eq!(env.s3_base_url_replace, "https://gateway.test");
         assert_eq!(env.s3_base_prefix, "/storage");
         assert_eq!(env.s3_bucket, "pas-hq");
         assert_eq!(env.s3_avatar_prefix, "avatars");

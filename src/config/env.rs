@@ -23,6 +23,7 @@ const POSTGRES_PORT: &str = "PASHQ_POSTGRES_PORT";
 const POSTGRES_USERNAME: &str = "PASHQ_POSTGRES_USERNAME";
 const POSTGRES_PASSWORD: &str = "PASHQ_POSTGRES_PASSWORD";
 const POSTGRES_DATABASE: &str = "PASHQ_POSTGRES_DATABASE";
+const POSTGRES_CREATE_DATABASE: &str = "PASHQ_POSTGRES_CREATE_DATABASE";
 const POSTGRES_SSL_MODE: &str = "PASHQ_POSTGRES_SSL_MODE";
 const POSTGRES_MAX_CONNECTIONS: &str = "PASHQ_POSTGRES_MAX_CONNECTIONS";
 const POSTGRES_CONNECT_TIMEOUT: &str = "PASHQ_POSTGRES_CONNECT_TIMEOUT_MS";
@@ -150,6 +151,13 @@ fn from_sources(
         });
     }
 
+    // Opt-in, because a typo in the database name must not silently become a new,
+    // empty database that the app then migrates and seeds.
+    let postgres_create_database = flag(
+        POSTGRES_CREATE_DATABASE,
+        get(POSTGRES_CREATE_DATABASE, Some("false"))?,
+    )?;
+
     let postgres_max_connections = positive(
         POSTGRES_MAX_CONNECTIONS,
         get(POSTGRES_MAX_CONNECTIONS, Some("10"))?,
@@ -251,6 +259,7 @@ fn from_sources(
         postgres_username: nonblank(POSTGRES_USERNAME, get(POSTGRES_USERNAME, None)?)?,
         postgres_password: get(POSTGRES_PASSWORD, None)?,
         postgres_database: nonblank(POSTGRES_DATABASE, get(POSTGRES_DATABASE, Some("pas_hq"))?)?,
+        postgres_create_database,
         postgres_ssl_mode,
         postgres_max_connections,
         postgres_connect_timeout,
@@ -277,6 +286,21 @@ fn from_sources(
         s3_product_prefix,
         s3_presign_ttl: duration(S3_PRESIGN_TTL, get(S3_PRESIGN_TTL, Some("3600000"))?)?,
     })
+}
+
+/// Parse a strict boolean flag.
+///
+/// Only `true` and `false` are accepted: a typo such as `yes` or `1` must fail the
+/// load rather than silently pick a default for something that changes provisioning.
+fn flag(name: &'static str, value: String) -> Result<bool, LoadError> {
+    match value.trim() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(LoadError::Variable {
+            name,
+            reason: "must be true or false",
+        }),
+    }
 }
 
 /// A folder inside the bucket.
@@ -550,6 +574,37 @@ mod tests {
     }
 
     #[test]
+    fn database_creation_is_opt_in() {
+        let mut values = base();
+        values.insert(POSTGRES_CREATE_DATABASE.to_owned(), "true".to_owned());
+
+        let env = parse(&values).expect("explicitly enabled creation");
+        assert!(env.postgres_create_database);
+    }
+
+    #[test]
+    fn a_flag_only_accepts_true_or_false() {
+        let mut values = base();
+        values.insert(POSTGRES_CREATE_DATABASE.to_owned(), "yes".to_owned());
+
+        assert!(matches!(
+            expect_error(&values),
+            LoadError::Variable {
+                name: POSTGRES_CREATE_DATABASE,
+                ..
+            }
+        ));
+
+        let mut values = base();
+        values.insert(POSTGRES_CREATE_DATABASE.to_owned(), "false".to_owned());
+        assert!(
+            !parse(&values)
+                .expect("explicitly disabled")
+                .postgres_create_database
+        );
+    }
+
+    #[test]
     fn defaults_are_typed_and_bounded() {
         let env = parse(&base()).expect("default configuration");
 
@@ -559,6 +614,9 @@ mod tests {
         assert_eq!(env.postgres_ssl_mode, "prefer");
         assert_eq!(env.postgres_max_connections, 10);
         assert_eq!(env.postgres_database, "pas_hq");
+        // Provisioning is manual unless a deployment opts in; a typo must not become
+        // a new empty database.
+        assert!(!env.postgres_create_database);
         assert_eq!(env.cache_backend, CacheBackend::Moka);
         assert_eq!(env.cache_max_capacity, 10_000);
         assert_eq!(env.auth_bcrypt_cost, 12);

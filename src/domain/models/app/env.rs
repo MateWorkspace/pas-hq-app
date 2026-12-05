@@ -59,6 +59,7 @@ pub struct AppEnv {
     pub postgres_username: String,
     pub postgres_password: String,
     pub postgres_database: String,
+    pub postgres_create_database: bool,
     pub postgres_ssl_mode: String,
     pub postgres_max_connections: u32,
     pub postgres_connect_timeout: Duration,

@@ -38,6 +38,11 @@ You need Rust (2024 edition), a PostgreSQL server, and — only for avatars — 
 bucket. The app confirms the bucket at startup and creates it when it is missing
 (`PASHQ_S3_BUCKET`), so a deployment only has to supply reachable credentials.
 
+The PostgreSQL database itself is created manually by default. Set
+`PASHQ_POSTGRES_CREATE_DATABASE=true` to have the app create it at startup instead;
+the role then needs `CREATEDB`. It stays off by default so a typo in
+`PASHQ_POSTGRES_DATABASE` cannot silently become a new, empty database.
+
 ```sh
 cp .env.example .env          # fill in the required secrets
 cargo run

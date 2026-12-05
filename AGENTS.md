@@ -623,22 +623,31 @@ check only runs after that.
 ### Composition
 
 `src/composition/main/` is the only module that constructs concrete types. It is
-seven focused files, wired strictly in order:
+nine focused files, wired strictly in order:
 
 ```
-driver.rs          stdout WriterLogger; PgPool from AppEnv (PgConnectOptions,
-                   application_name from CARGO_PKG_NAME, statement logging off);
-                   the cache backend (Moka or Redis); both object-storage SDK
-                   clients
-infrastructure.rs  every Postgres* repository, CachedRolePermission,
-                   CachedApiKeyClaims, the avatar store over the driver's client,
-                   all validators
-application.rs     every usecase implementation, in dependency order
-presentation.rs    the Router, from filled http::Dependencies
-lifecycle.rs       launch/launch_with, and one linear run(): wire ->
-                   migrate -> seed -> bind -> serve -> drain -> close
-mod.rs             module declarations + public re-exports
+driver.rs              stdout WriterLogger; the PgPool and the cache backend
+                       (Moka or Redis); both object-storage SDK clients
+driver_database_utils.rs
+                       open the configured database, optionally creating it when
+                       PASHQ_POSTGRES_CREATE_DATABASE is set
+driver_bucket_utils.rs confirm the S3 bucket, creating it when it is absent
+infrastructure.rs      every Postgres* repository, CachedRolePermission,
+                       CachedApiKeyClaims, the avatar store over the driver's client,
+                       all validators
+application.rs         every usecase implementation, in dependency order
+presentation.rs        the Router, from filled http::Dependencies
+lifecycle.rs           launch/launch_with, and one linear run(): wire ->
+                       migrate -> seed -> bind -> serve -> drain -> close
+mod.rs                 module declarations + public re-exports
 ```
+
+The driver keeps only wiring: the two provisioning helpers own their own error
+types (`DatabaseError`, `BucketError`) and their own tests, and the driver boxes
+them into `DriverError`. Provisioning is deliberately asymmetric. The bucket has
+no opt-in because a stray bucket is harmless; the database creation is opt-in
+because a typo in `PASHQ_POSTGRES_DATABASE` would otherwise silently become a new,
+empty database that the app migrates and seeds.
 
 `src/main.rs` does nothing but delegate:
 
@@ -707,6 +716,7 @@ list.
 | `PASHQ_POSTGRES_USERNAME`           | —                        | required                                                            |
 | `PASHQ_POSTGRES_PASSWORD`           | —                        | required; preserved byte-for-byte                                   |
 | `PASHQ_POSTGRES_DATABASE`           | `pas_hq`                 |                                                                     |
+| `PASHQ_POSTGRES_CREATE_DATABASE`    | `false`                  | opt-in; strict `true`/`false`                                       |
 | `PASHQ_POSTGRES_SSL_MODE`           | `prefer`                 | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` |
 | `PASHQ_POSTGRES_MAX_CONNECTIONS`    | `10`                     | positive                                                            |
 | `PASHQ_POSTGRES_CONNECT_TIMEOUT_MS` | `10000`                  | positive milliseconds                                               |

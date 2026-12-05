@@ -378,21 +378,26 @@ use. It mirrors `domain/contracts/validator/`.
 
 **Object storage** — `storage/avatar/`:
 
-- `MinioObjectStorage` is handed **two SDK clients by the driver, and they are
-  not interchangeable**. Writes and deletes go through `PASHQ_MINIO_URI` over the
-  private network; only read URLs are signed, against `PASHQ_MINIO_BASE_URL`.
+- `S3ObjectStorage` is handed **two SDK clients by the driver, and they are
+  not interchangeable**. Writes and deletes go through `PASHQ_S3_URI` over the
+  private network; only read URLs are signed, against `PASHQ_S3_BASE_URL`.
   Signing a write would route every upload through the public gateway for no
   benefit, and signing against the private endpoint produces a URL no browser can
   reach. The adapter chooses what to ask a client for; it never resolves an
   endpoint or a credential.
 - A presigned URL cannot survive a path rewrite. A signature covers the path and
   `Host`, so the reader must request exactly what was signed: the gateway strips
-  the base path rather than the app omitting it. `minio_base_prefix` is applied to
+  the base path rather than the app omitting it. `s3_base_prefix` is applied to
   the signed URL **after** signing, and never to the endpoint — putting it in the
-  endpoint makes the SDK sign a path MinIO never receives.
-- The bucket is never created by the application. A deployment provisions it once
-  and the app fails loudly rather than inventing a second one.
-- Object storage is optional. Without `PASHQ_MINIO_URI`, `DisabledObjectStorage`
+  endpoint makes the SDK sign a path S3 never receives.
+- The bucket is provisioned by the driver at startup, once: it runs `HeadBucket`
+  and creates the bucket when it is absent, then proceeds. A failure it cannot
+  classify as "absent" — bad credentials, wrong endpoint, network fault — stops
+  startup with `DriverError::ObjectStorage` rather than surfacing on the first
+  upload. `us-east-1` omits the location constraint (AWS rejects it there); every
+  other region sends one, and `BucketAlreadyOwnedByYou`/`BucketAlreadyExists` are
+  treated as success so parallel replicas can race safely.
+- Object storage is optional. Without `PASHQ_S3_URI`, `DisabledObjectStorage`
   answers `configured()` false and every operation reports `NotConfigured`, which
   presentation turns into "not available" instead of a 500 that reads like an
   outage.
@@ -718,20 +723,20 @@ list.
 | `PASHQ_HTTP_ADDR`                   | `0.0.0.0:8080`           | socket address                                                      |
 | `PASHQ_SHUTDOWN_TIMEOUT_MS`         | `15000`                  | positive milliseconds                                               |
 
-Avatar storage, all optional. `PASHQ_MINIO_URI` decides whether avatars are
+Avatar storage, all optional. `PASHQ_S3_URI` decides whether avatars are
 enabled; the rest are required once it is set.
 
 | Variable                     | Default     | Notes                                                       |
 | ---------------------------- | ----------- | ----------------------------------------------------------- |
-| `PASHQ_MINIO_URI`            | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
-| `PASHQ_MINIO_BASE_URL`       | —           | public base for signed URLs; its path is the gateway prefix |
-| `PASHQ_MINIO_ACCESS_KEY`     | —           | required when the uri is set                                |
-| `PASHQ_MINIO_SECRET_KEY`     | —           | required when the uri is set                                |
-| `PASHQ_MINIO_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
-| `PASHQ_MINIO_REGION`         | `us-east-1` |                                                             |
-| `PASHQ_MINIO_AVATAR_PREFIX`  | `avatars`   | folder inside the bucket                                    |
-| `PASHQ_MINIO_PRODUCT_PREFIX` | `products`  | folder for product and SKU image objects                    |
-| `PASHQ_MINIO_PRESIGN_TTL_MS` | `3600000`   | how long a signed URL stays valid                           |
+| `PASHQ_S3_URI`            | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
+| `PASHQ_S3_BASE_URL`       | —           | public base for signed URLs; its path is the gateway prefix |
+| `PASHQ_S3_ACCESS_KEY`     | —           | required when the uri is set                                |
+| `PASHQ_S3_SECRET_KEY`     | —           | required when the uri is set                                |
+| `PASHQ_S3_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
+| `PASHQ_S3_REGION`         | `us-east-1` |                                                             |
+| `PASHQ_S3_AVATAR_PREFIX`  | `avatars`   | folder inside the bucket                                    |
+| `PASHQ_S3_PRODUCT_PREFIX` | `products`  | folder for product and SKU image objects                    |
+| `PASHQ_S3_PRESIGN_TTL_MS` | `3600000`   | how long a signed URL stays valid                           |
 
 ### Versioning Convention
 

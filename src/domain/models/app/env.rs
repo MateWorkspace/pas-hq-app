@@ -78,21 +78,21 @@ pub struct AppEnv {
     pub http_addr: SocketAddr,
     pub shutdown_timeout: Duration,
 
-    pub minio_uri: String,
-    pub minio_access_key: String,
-    pub minio_secret_key: String,
-    pub minio_bucket: String,
-    pub minio_region: String,
-    pub minio_base_url: String,
-    pub minio_base_prefix: String,
-    pub minio_avatar_prefix: String,
-    pub minio_product_prefix: String,
-    pub minio_presign_ttl: Duration,
+    pub s3_uri: String,
+    pub s3_access_key: String,
+    pub s3_secret_key: String,
+    pub s3_bucket: String,
+    pub s3_region: String,
+    pub s3_base_url: String,
+    pub s3_base_prefix: String,
+    pub s3_avatar_prefix: String,
+    pub s3_product_prefix: String,
+    pub s3_presign_ttl: Duration,
 }
 
 impl AppEnv {
     /// True when object storage was configured, which enables avatars and images.
-    pub fn minio_enabled(&self) -> bool {
-        !self.minio_uri.is_empty()
+    pub fn s3_enabled(&self) -> bool {
+        !self.s3_uri.is_empty()
     }
 }

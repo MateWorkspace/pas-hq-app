@@ -1,10 +1,10 @@
 services:
   app:
     build: .
-    container_name: ${DOCKER_COMPOSE_CONTAINER_NAME}
+    container_name: ${DOCKER_COMPOSE_CONTAINER_NAME:-pas-hq-app}
     env_file: .env
     ports:
-      - "${DOCKER_COMPOSE_HOST_PORT}:8080"
+      - "${DOCKER_COMPOSE_HOST_PORT:-12833}:8080"
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"

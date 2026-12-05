@@ -20,7 +20,7 @@ nothing else: no gRPC listener, no worker, no queue.
   product's variant design by an explicit regeneration. A product carries two
   optional operational codes: an internal item code and a printed barcode.
 - **Pictures.** A product's global gallery and a per-SKU gallery, ordered by
-  position with the first entry as the cover. Objects live in MinIO and are served
+  position with the first entry as the cover. Objects live in S3 and are served
   through short-lived presigned URLs; deleting a product, deleting a SKU, or
   regenerating SKUs removes the objects as well as the rows.
 - **Pricing.** One price row per SKU and currency, optionally scoped to a location.
@@ -29,13 +29,14 @@ nothing else: no gRPC listener, no worker, no queue.
 - **Inventory.** Current stock per site and SKU, plus an append-only movement
   ledger. Movements survive the deletion of the SKU or location they refer to.
 - **Sites.** Locations with a kind of `store` or `warehouse`.
-- **Avatars.** User pictures in MinIO, stored privately and served through
+- **Avatars.** User pictures in S3, stored privately and served through
   short-lived presigned URLs.
 
 ## Quick start
 
-You need Rust (2024 edition), a PostgreSQL server, and — only for avatars — a MinIO
-bucket.
+You need Rust (2024 edition), a PostgreSQL server, and — only for avatars — an S3
+bucket. The app confirms the bucket at startup and creates it when it is missing
+(`PASHQ_S3_BUCKET`), so a deployment only has to supply reachable credentials.
 
 ```sh
 cp .env.example .env          # fill in the required secrets
@@ -59,17 +60,17 @@ Every variable is read in exactly one place, `src/config/env.rs`, from `.env`
 followed by the process environment, which wins. All use the `PASHQ_` prefix; see
 `.env.example` for the authoritative list.
 
-Object storage is optional and all-or-nothing: `PASHQ_MINIO_URI` decides whether
+Object storage is optional and all-or-nothing: `PASHQ_S3_URI` decides whether
 avatars and product pictures are enabled, and the API starts normally without it. Two endpoints are
 required because they serve different readers —
 
 | variable               | used for                                   |
 | ---------------------- | ------------------------------------------ |
-| `PASHQ_MINIO_URI`      | reads and writes, over the private network |
-| `PASHQ_MINIO_BASE_URL` | signing the link a browser follows         |
+| `PASHQ_S3_URI`      | reads and writes, over the private network |
+| `PASHQ_S3_BASE_URL` | signing the link a browser follows         |
 
 A presigned URL cannot survive a path rewrite, so the gateway must strip
-`PASHQ_MINIO_BASE_URL`'s path rather than the app omitting it. See `AGENTS.md`.
+`PASHQ_S3_BASE_URL`'s path rather than the app omitting it. See `AGENTS.md`.
 
 ## Deployment
 

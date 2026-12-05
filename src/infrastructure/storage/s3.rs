@@ -13,7 +13,7 @@ use crate::{
     },
 };
 
-/// Objects in a MinIO bucket.
+/// Objects in an S3 bucket.
 ///
 /// The SDK clients arrive already built; the driver resolves endpoints and
 /// credentials, and this adapter only decides what to ask them for. That split is
@@ -28,9 +28,9 @@ use crate::{
 /// every upload through the internet for no benefit.
 ///
 /// `signer` is configured from the base **without** its path prefix. The prefix is
-/// applied to the signed URL afterwards, because MinIO validates the path it
+/// applied to the signed URL afterwards, because S3 validates the path it
 /// receives — the path its gateway strips the prefix down to.
-pub struct MinioObjectStorage {
+pub struct S3ObjectStorage {
     client: Client,
     signer: Client,
     bucket: String,
@@ -41,17 +41,17 @@ pub struct MinioObjectStorage {
     logger: Arc<dyn Logger>,
 }
 
-impl MinioObjectStorage {
+impl S3ObjectStorage {
     /// Wrap the driver's clients with the naming this store uses.
     pub fn new(storage: ObjectStorageClient, env: &AppEnv, logger: Arc<dyn Logger>) -> Self {
         Self {
             client: storage.client,
             signer: storage.signer,
-            bucket: env.minio_bucket.clone(),
-            base_prefix: env.minio_base_prefix.clone(),
-            avatar_prefix: env.minio_avatar_prefix.clone(),
-            product_prefix: env.minio_product_prefix.clone(),
-            presign_ttl: env.minio_presign_ttl,
+            bucket: env.s3_bucket.clone(),
+            base_prefix: env.s3_base_prefix.clone(),
+            avatar_prefix: env.s3_avatar_prefix.clone(),
+            product_prefix: env.s3_product_prefix.clone(),
+            presign_ttl: env.s3_presign_ttl,
             logger,
         }
     }
@@ -74,7 +74,7 @@ impl MinioObjectStorage {
     }
 }
 
-impl ObjectStorage for MinioObjectStorage {
+impl ObjectStorage for S3ObjectStorage {
     fn configured(&self) -> bool {
         true
     }
@@ -197,7 +197,7 @@ fn object_key(prefix: &str, key: &str) -> String {
 ///
 /// The URL arrives signed with `/bucket/key`; the gateway serves the bucket behind
 /// `/storage`, so the reader needs `/storage/bucket/key`. The query string carries
-/// the signature and is left untouched — it is computed over the path MinIO
+/// the signature and is left untouched — it is computed over the path S3
 /// receives, not the path the browser requests.
 fn with_prefix(uri: &str, prefix: &str) -> String {
     if prefix.is_empty() {

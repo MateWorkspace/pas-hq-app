@@ -30,7 +30,7 @@ use crate::{
             PostgresProductVariant, PostgresProductVariantSelection, PostgresRole,
             PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
-        storage::{DisabledObjectStorage, MinioObjectStorage},
+        storage::{DisabledObjectStorage, S3ObjectStorage},
         validator::{
             RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
             RegexProductValidator, RegexRoleValidator, RegexUserValidator,
@@ -128,11 +128,7 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
 
     // Object storage is optional
     let object_storage: Arc<dyn ObjectStorage> = match &drivers.object_storage {
-        Some(storage) => Arc::new(MinioObjectStorage::new(
-            storage.clone(),
-            env,
-            logger.clone(),
-        )),
+        Some(storage) => Arc::new(S3ObjectStorage::new(storage.clone(), env, logger.clone())),
         None => Arc::new(DisabledObjectStorage),
     };
 

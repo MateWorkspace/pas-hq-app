@@ -1,5 +1,5 @@
 pub mod disabled;
-pub mod minio;
+pub mod s3;
 
 pub use disabled::DisabledObjectStorage;
-pub use minio::MinioObjectStorage;
+pub use s3::S3ObjectStorage;

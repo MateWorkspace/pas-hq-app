@@ -40,15 +40,15 @@ const AUTH_BCRYPT_COST: &str = "PASHQ_AUTH_BCRYPT_COST";
 const AUTH_API_KEY_CACHE_TTL: &str = "PASHQ_AUTH_API_KEY_CACHE_TTL_MS";
 const HTTP_ADDR: &str = "PASHQ_HTTP_ADDR";
 const SHUTDOWN_TIMEOUT: &str = "PASHQ_SHUTDOWN_TIMEOUT_MS";
-const MINIO_URI: &str = "PASHQ_MINIO_URI";
-const MINIO_ACCESS_KEY: &str = "PASHQ_MINIO_ACCESS_KEY";
-const MINIO_SECRET_KEY: &str = "PASHQ_MINIO_SECRET_KEY";
-const MINIO_BUCKET: &str = "PASHQ_MINIO_BUCKET";
-const MINIO_REGION: &str = "PASHQ_MINIO_REGION";
-const MINIO_BASE_URL: &str = "PASHQ_MINIO_BASE_URL";
-const MINIO_AVATAR_PREFIX: &str = "PASHQ_MINIO_AVATAR_PREFIX";
-const MINIO_PRODUCT_PREFIX: &str = "PASHQ_MINIO_PRODUCT_PREFIX";
-const MINIO_PRESIGN_TTL: &str = "PASHQ_MINIO_PRESIGN_TTL_MS";
+const S3_URI: &str = "PASHQ_S3_URI";
+const S3_ACCESS_KEY: &str = "PASHQ_S3_ACCESS_KEY";
+const S3_SECRET_KEY: &str = "PASHQ_S3_SECRET_KEY";
+const S3_BUCKET: &str = "PASHQ_S3_BUCKET";
+const S3_REGION: &str = "PASHQ_S3_REGION";
+const S3_BASE_URL: &str = "PASHQ_S3_BASE_URL";
+const S3_AVATAR_PREFIX: &str = "PASHQ_S3_AVATAR_PREFIX";
+const S3_PRODUCT_PREFIX: &str = "PASHQ_S3_PRODUCT_PREFIX";
+const S3_PRESIGN_TTL: &str = "PASHQ_S3_PRESIGN_TTL_MS";
 
 /// Load an optional `.env` from the working directory
 pub fn load() -> Result<AppEnv, LoadError> {
@@ -217,38 +217,31 @@ fn from_sources(
 
     let http_addr = address(HTTP_ADDR, get(HTTP_ADDR, Some("0.0.0.0:8080"))?)?;
 
-    let minio_uri = get(MINIO_URI, Some(""))?;
-    let minio_enabled = !minio_uri.trim().is_empty();
-    let minio_uri = if minio_enabled {
-        host_url(MINIO_URI, minio_uri)?
+    let s3_uri = get(S3_URI, Some(""))?;
+    let s3_enabled = !s3_uri.trim().is_empty();
+    let s3_uri = if s3_enabled {
+        host_url(S3_URI, s3_uri)?
     } else {
         String::new()
     };
     let required = |name: &'static str, value: String| {
-        if minio_enabled && value.trim().is_empty() {
+        if s3_enabled && value.trim().is_empty() {
             return Err(LoadError::Variable {
                 name,
-                reason: "must be supplied when PASHQ_MINIO_URI is set",
+                reason: "must be supplied when PASHQ_S3_URI is set",
             });
         }
         Ok(value)
     };
 
-    let minio_access_key = required(MINIO_ACCESS_KEY, get(MINIO_ACCESS_KEY, Some(""))?)?;
-    let minio_secret_key = required(MINIO_SECRET_KEY, get(MINIO_SECRET_KEY, Some(""))?)?;
-    let minio_bucket = required(MINIO_BUCKET, get(MINIO_BUCKET, Some(""))?)?;
+    let s3_access_key = required(S3_ACCESS_KEY, get(S3_ACCESS_KEY, Some(""))?)?;
+    let s3_secret_key = required(S3_SECRET_KEY, get(S3_SECRET_KEY, Some(""))?)?;
+    let s3_bucket = required(S3_BUCKET, get(S3_BUCKET, Some(""))?)?;
 
-    let (minio_base_url, minio_base_prefix) =
-        base_url(MINIO_BASE_URL, get(MINIO_BASE_URL, Some(""))?)?;
+    let (s3_base_url, s3_base_prefix) = base_url(S3_BASE_URL, get(S3_BASE_URL, Some(""))?)?;
 
-    let minio_avatar_prefix = folder(
-        MINIO_AVATAR_PREFIX,
-        get(MINIO_AVATAR_PREFIX, Some("avatars"))?,
-    )?;
-    let minio_product_prefix = folder(
-        MINIO_PRODUCT_PREFIX,
-        get(MINIO_PRODUCT_PREFIX, Some("products"))?,
-    )?;
+    let s3_avatar_prefix = folder(S3_AVATAR_PREFIX, get(S3_AVATAR_PREFIX, Some("avatars"))?)?;
+    let s3_product_prefix = folder(S3_PRODUCT_PREFIX, get(S3_PRODUCT_PREFIX, Some("products"))?)?;
 
     Ok(AppEnv {
         logger_format,
@@ -273,16 +266,16 @@ fn from_sources(
         auth_api_key_cache_ttl,
         http_addr,
         shutdown_timeout,
-        minio_uri,
-        minio_access_key,
-        minio_secret_key,
-        minio_bucket: bucket_name(minio_bucket)?,
-        minio_region: nonblank(MINIO_REGION, get(MINIO_REGION, Some("us-east-1"))?)?,
-        minio_base_url,
-        minio_base_prefix,
-        minio_avatar_prefix,
-        minio_product_prefix,
-        minio_presign_ttl: duration(MINIO_PRESIGN_TTL, get(MINIO_PRESIGN_TTL, Some("3600000"))?)?,
+        s3_uri,
+        s3_access_key,
+        s3_secret_key,
+        s3_bucket: bucket_name(s3_bucket)?,
+        s3_region: nonblank(S3_REGION, get(S3_REGION, Some("us-east-1"))?)?,
+        s3_base_url,
+        s3_base_prefix,
+        s3_avatar_prefix,
+        s3_product_prefix,
+        s3_presign_ttl: duration(S3_PRESIGN_TTL, get(S3_PRESIGN_TTL, Some("3600000"))?)?,
     })
 }
 
@@ -305,7 +298,7 @@ fn folder(name: &'static str, value: String) -> Result<String, LoadError> {
 /// Validate an S3 bucket name.
 ///
 /// Checked at startup rather than at the first upload: S3 rules forbid underscores
-/// and capitals, and MinIO refuses such a name with a message that reads like a
+/// and capitals, and S3 refuses such a name with a message that reads like a
 /// network fault. A deployment should find out before it serves a request.
 fn bucket_name(value: String) -> Result<String, LoadError> {
     // Empty is the disabled case; the store is never built, so no name is needed.
@@ -321,7 +314,7 @@ fn bucket_name(value: String) -> Result<String, LoadError> {
 
     if !length_ok || !chars_ok || !ends_ok(value.chars().next()) || !ends_ok(value.chars().last()) {
         return Err(LoadError::Variable {
-            name: MINIO_BUCKET,
+            name: S3_BUCKET,
             reason: "must be 3-63 lowercase letters, digits, or hyphens, starting and ending \
                      alphanumeric",
         });
@@ -458,16 +451,16 @@ mod tests {
         }
     }
 
-    fn minio(values: &mut HashMap<String, String>) {
+    fn s3(values: &mut HashMap<String, String>) {
         values.extend([
-            (MINIO_URI.to_owned(), "http://127.0.0.1:9000".to_owned()),
+            (S3_URI.to_owned(), "http://127.0.0.1:9000".to_owned()),
             (
-                MINIO_BASE_URL.to_owned(),
+                S3_BASE_URL.to_owned(),
                 "https://gateway.test/storage".to_owned(),
             ),
-            (MINIO_ACCESS_KEY.to_owned(), "key".to_owned()),
-            (MINIO_SECRET_KEY.to_owned(), "secret".to_owned()),
-            (MINIO_BUCKET.to_owned(), "pas-hq".to_owned()),
+            (S3_ACCESS_KEY.to_owned(), "key".to_owned()),
+            (S3_SECRET_KEY.to_owned(), "secret".to_owned()),
+            (S3_BUCKET.to_owned(), "pas-hq".to_owned()),
         ]);
     }
 
@@ -477,71 +470,65 @@ mod tests {
     fn object_storage_is_disabled_when_unconfigured() {
         let env = parse(&base()).expect("default configuration");
 
-        assert!(!env.minio_enabled());
-        assert!(env.minio_uri.is_empty());
-        assert!(env.minio_base_prefix.is_empty());
+        assert!(!env.s3_enabled());
+        assert!(env.s3_uri.is_empty());
+        assert!(env.s3_base_prefix.is_empty());
     }
 
     /// A base URL is split because the two halves are used at different moments:
     /// the endpoint is signed against, the prefix is prepended afterwards. Putting
-    /// the prefix in the endpoint would sign a path MinIO never receives.
+    /// the prefix in the endpoint would sign a path S3 never receives.
     #[test]
     fn a_public_base_is_split_into_endpoint_and_prefix() {
         let mut values = base();
-        minio(&mut values);
+        s3(&mut values);
 
         let env = parse(&values).expect("configured storage");
 
-        assert!(env.minio_enabled());
-        assert_eq!(env.minio_uri, "http://127.0.0.1:9000");
-        assert_eq!(env.minio_base_url, "https://gateway.test");
-        assert_eq!(env.minio_base_prefix, "/storage");
-        assert_eq!(env.minio_bucket, "pas-hq");
-        assert_eq!(env.minio_avatar_prefix, "avatars");
-        assert_eq!(env.minio_region, "us-east-1");
-        assert_eq!(env.minio_presign_ttl, Duration::from_millis(3_600_000));
+        assert!(env.s3_enabled());
+        assert_eq!(env.s3_uri, "http://127.0.0.1:9000");
+        assert_eq!(env.s3_base_url, "https://gateway.test");
+        assert_eq!(env.s3_base_prefix, "/storage");
+        assert_eq!(env.s3_bucket, "pas-hq");
+        assert_eq!(env.s3_avatar_prefix, "avatars");
+        assert_eq!(env.s3_region, "us-east-1");
+        assert_eq!(env.s3_presign_ttl, Duration::from_millis(3_600_000));
     }
 
     #[test]
     fn a_public_base_without_a_path_has_no_prefix() {
         let mut values = base();
-        minio(&mut values);
-        values.insert(MINIO_BASE_URL.to_owned(), "https://gateway.test".to_owned());
+        s3(&mut values);
+        values.insert(S3_BASE_URL.to_owned(), "https://gateway.test".to_owned());
 
         let env = parse(&values).expect("configured storage");
-        assert_eq!(env.minio_base_prefix, "");
+        assert_eq!(env.s3_base_prefix, "");
     }
 
     #[test]
     fn private_endpoint_rejects_a_path() {
         let mut values = base();
-        minio(&mut values);
-        values.insert(
-            MINIO_URI.to_owned(),
-            "http://127.0.0.1:9000/pas-hq".to_owned(),
-        );
+        s3(&mut values);
+        values.insert(S3_URI.to_owned(), "http://127.0.0.1:9000/pas-hq".to_owned());
 
         assert!(matches!(
             expect_error(&values),
-            LoadError::Variable {
-                name: MINIO_URI,
-                ..
-            }
+            LoadError::Variable { name: S3_URI, .. }
         ));
     }
 
-    /// MinIO refuses an underscore with a message that reads like a network fault,
+    /// S3 refuses an underscore with a message that reads like a network fault,
     /// so the name is checked at startup instead.
     #[test]
     fn a_bucket_name_must_be_s3_valid() {
         let mut values = base();
-        minio(&mut values);
-        values.insert(MINIO_BUCKET.to_owned(), "pas_hq".to_owned());
+        s3(&mut values);
+        values.insert(S3_BUCKET.to_owned(), "pas_hq".to_owned());
 
         assert!(matches!(
             expect_error(&values),
             LoadError::Variable {
-                name: MINIO_BUCKET,
+                name: S3_BUCKET,
                 ..
             }
         ));
@@ -550,13 +537,13 @@ mod tests {
     #[test]
     fn storing_requires_every_secret() {
         let mut values = base();
-        minio(&mut values);
-        values.remove(MINIO_SECRET_KEY);
+        s3(&mut values);
+        values.remove(S3_SECRET_KEY);
 
         assert!(matches!(
             expect_error(&values),
             LoadError::Variable {
-                name: MINIO_SECRET_KEY,
+                name: S3_SECRET_KEY,
                 ..
             }
         ));

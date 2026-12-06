@@ -1,4 +1,4 @@
-use crate::domain::models::{RepositoryError, UsecaseError};
+use crate::domain::models::{RepositoryError, UsecaseError, ValidatorError};
 use crate::presentation::http::dto::response::error::ApiError;
 
 pub(crate) fn list_skus_error(error: UsecaseError) -> ApiError {
@@ -18,11 +18,11 @@ pub(crate) fn list_skus_error(error: UsecaseError) -> ApiError {
     }
 }
 
-pub(crate) fn set_sku_code_error(error: UsecaseError) -> ApiError {
+pub(crate) fn update_sku_error(error: UsecaseError) -> ApiError {
     match error {
         UsecaseError::Forbidden => ApiError::forbidden(
             "PERMISSION_DENIED",
-            "You do not have permission to change SKU codes.",
+            "You do not have permission to change a SKU.",
         ),
         UsecaseError::Repository(RepositoryError::ProductSkuNotFound) => ApiError::not_found(
             "SKU_NOT_FOUND",
@@ -32,13 +32,20 @@ pub(crate) fn set_sku_code_error(error: UsecaseError) -> ApiError {
             "SKU_CODE_TAKEN",
             "Another SKU of this product already uses that code.",
         ),
+        UsecaseError::Repository(RepositoryError::ProductSkuBarcodeConflict) => ApiError::conflict(
+            "SKU_BARCODE_TAKEN",
+            "Another SKU of this product already uses that barcode.",
+        ),
+        UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
+            ApiError::bad_request("PRODUCT_BARCODE_INVALID", "A barcode is 8 to 14 digits.")
+        }
         UsecaseError::Repository(_) => ApiError::internal(
-            "SKU_CODE_UPDATE_FAILED",
-            "The SKU code could not be changed right now. Please try again.",
+            "SKU_UPDATE_FAILED",
+            "The SKU could not be changed right now. Please try again.",
         ),
         other => ApiError::internal(
-            "SKU_CODE_UPDATE_FAILED",
-            format!("The SKU code could not be changed. ({})", other.code()),
+            "SKU_UPDATE_FAILED",
+            format!("The SKU could not be changed. ({})", other.code()),
         ),
     }
 }

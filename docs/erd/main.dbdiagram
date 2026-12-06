@@ -88,14 +88,26 @@
       {
         "name": "api_keys",
         "schemaName": "public",
-        "x": 1003.3759765625,
-        "y": 474
+        "x": 910.6530594847045,
+        "y": -320.1919419272053
       },
       {
         "name": "stock_movements",
         "schemaName": "public",
         "x": 426.9294623389719,
         "y": 2044.4063351196996
+      },
+      {
+        "name": "product_images",
+        "schemaName": "public",
+        "x": -799.8303030104972,
+        "y": 1588.632718728652
+      },
+      {
+        "name": "product_sku_images",
+        "schemaName": "public",
+        "x": -104.69735761389916,
+        "y": 1867.1124023468765
       }
     ],
     "tableGroupCollapseStates": [],

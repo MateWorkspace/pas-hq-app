@@ -10,6 +10,7 @@ use crate::{
             repository::{
                 Pagination,
                 inventory::InventoryRepository,
+                product::ProductRepository,
                 product_sku::{CreateArgs, ProductSkuRepository},
                 product_sku_image::ProductSkuImageRepository,
                 product_variant::ProductVariantRepository,
@@ -17,13 +18,14 @@ use crate::{
             },
             storage::{ObjectScope, ObjectStorage},
             utility::Logger,
+            validator::ProductValidator,
         },
         models::{AppContext, RepositoryError, UsecaseError, entity::ProductSku, logger::Meta},
         usecases::{
             UsecaseFuture,
             catalog::sku::{
                 ManageSku, RegenerateProductSkus, RegenerateProductSkusInput, RemovedSku,
-                SetSkuCode, SkuRegenerationPlan,
+                SetSkuCode, SkuRegenerationPlan, UpdateSku,
             },
             shared::PermissionGuard,
         },
@@ -38,6 +40,8 @@ use crate::{
 };
 
 pub struct SkuManagement {
+    products: Arc<dyn ProductRepository>,
+    validator: Arc<dyn ProductValidator>,
     skus: Arc<dyn ProductSkuRepository>,
     sku_images: Arc<dyn ProductSkuImageRepository>,
     storage: Arc<dyn ObjectStorage>,
@@ -52,6 +56,8 @@ pub struct SkuManagement {
 impl SkuManagement {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
+        products: Arc<dyn ProductRepository>,
+        validator: Arc<dyn ProductValidator>,
         skus: Arc<dyn ProductSkuRepository>,
         sku_images: Arc<dyn ProductSkuImageRepository>,
         storage: Arc<dyn ObjectStorage>,
@@ -63,6 +69,8 @@ impl SkuManagement {
         logger: Arc<dyn Logger>,
     ) -> Self {
         Self {
+            products,
+            validator,
             skus,
             sku_images,
             storage,
@@ -81,10 +89,64 @@ impl SkuManagement {
             .error(context, tag, &error.to_string(), Some(&meta));
     }
 
+    /// One line for a rejected field, carrying only the stable code.
+    fn log_validation_error(
+        &self,
+        context: &AppContext,
+        tag: &str,
+        error: &crate::domain::models::ValidatorError,
+    ) {
+        let meta = Meta::from([("error_code".into(), error.code().into())]);
+        self.logger
+            .error(context, tag, &error.to_string(), Some(&meta));
+    }
     fn log_repository_error(&self, context: &AppContext, tag: &str, error: &RepositoryError) {
         let meta = Meta::from([("error_code".into(), error.code().into())]);
         self.logger
             .error(context, tag, &error.to_string(), Some(&meta));
+    }
+
+    /// The product's code prefix and the highest suffix already in use.
+    ///
+    /// Read once, before the transaction deletes anything, so numbering continues
+    /// past the live SKUs instead of colliding with a retained code. A product
+    /// code is unique, so `{code}-NN` cannot collide across products either.
+    async fn code_seed(
+        &self,
+        context: &AppContext,
+        product_id: i64,
+        tag: &str,
+    ) -> Result<(String, u32), UsecaseError> {
+        let product = self
+            .products
+            .find_by_id(context, None, product_id)
+            .await
+            .map_err(|error| {
+                self.log_repository_error(context, tag, &error);
+                UsecaseError::Repository(error)
+            })?
+            .ok_or(UsecaseError::Repository(RepositoryError::ProductNotFound))?;
+
+        let prefix = product.code.unwrap_or_else(|| format!("P{product_id}"));
+
+        let existing = self
+            .skus
+            .list_by_product(context, None, product_id)
+            .await
+            .map_err(|error| {
+                self.log_repository_error(context, tag, &error);
+                UsecaseError::Repository(error)
+            })?;
+
+        let used = existing
+            .iter()
+            .map(|sku| sku.code.as_str())
+            .filter_map(|code| code.rsplit_once('-').map(|(_, suffix)| suffix))
+            .filter_map(|suffix| suffix.parse::<u32>().ok())
+            .max()
+            .unwrap_or(0);
+
+        Ok((prefix, used))
     }
 
     /// Build the cartesian product of one selection per variant.
@@ -204,6 +266,89 @@ impl ManageSku for SkuManagement {
                 }
                 Err(error) => {
                     self.log_repository_error(context, "application/catalog/sku/set_code", &error);
+                    Err(UsecaseError::Repository(error))
+                }
+            }
+        })
+    }
+
+    fn update_sku<'a>(
+        &'a self,
+        context: &'a AppContext,
+        input: UpdateSku,
+    ) -> UsecaseFuture<'a, ProductSku> {
+        Box::pin(async move {
+            self.permission_guard
+                .require(context, &[SKU_UPDATE])
+                .await?;
+
+            let tag = "application/catalog/sku/update";
+
+            /*
+             * Code: absent leaves it, a value sets it, and a request to blank it is
+             * refused because the column is required and generated.
+             */
+            let code = match input.code {
+                None => None,
+                Some(Some(value)) if value.trim().is_empty() => {
+                    let error = crate::domain::models::ValidatorError::ProductCodeRequired;
+                    self.log_validation_error(context, tag, &error);
+                    return Err(UsecaseError::Validation(error));
+                }
+                Some(Some(value)) => Some(value.trim().to_owned()),
+                Some(None) => {
+                    let error = crate::domain::models::ValidatorError::ProductCodeRequired;
+                    self.log_validation_error(context, tag, &error);
+                    return Err(UsecaseError::Validation(error));
+                }
+            };
+
+            /*
+             * Barcode: absent leaves it, a value sets it, `null` or a blank string
+             * clears it. A printed barcode is checked by the same rule the product
+             * barcode used before it moved here.
+             */
+            let barcode = match input.barcode {
+                None => None,
+                Some(None) => Some(None),
+                Some(Some(value)) => {
+                    let trimmed = value.trim();
+                    if trimmed.is_empty() {
+                        Some(None)
+                    } else {
+                        if let Err(error) = self.validator.barcode(context, trimmed) {
+                            self.log_validation_error(context, tag, &error);
+                            return Err(UsecaseError::Validation(error));
+                        }
+                        Some(Some(trimmed.to_owned()))
+                    }
+                }
+            };
+
+            match self
+                .skus
+                .update_details(
+                    context,
+                    None,
+                    input.sku_id,
+                    code,
+                    barcode,
+                    input.is_active,
+                    context.actor_id(),
+                )
+                .await
+            {
+                Ok(sku) => {
+                    let meta = Meta::from([
+                        ("sku_id".into(), sku.id.into()),
+                        ("is_active".into(), sku.is_active.into()),
+                    ]);
+                    self.logger
+                        .info(context, tag, "SKU details updated", Some(&meta));
+                    Ok(sku)
+                }
+                Err(error) => {
+                    self.log_repository_error(context, tag, &error);
                     Err(UsecaseError::Repository(error))
                 }
             }
@@ -387,6 +532,15 @@ impl RegenerateProductSkus for SkuManagement {
                     UsecaseError::Repository(error)
                 })?;
 
+            /*
+             * The generator's inputs, read before the transaction.
+             *
+             * It needs the product's code and the suffixes already in use, and the
+             * rows it reads must be the ones the delete below is about to remove,
+             * so numbering never reuses a live SKU's code.
+             */
+            let (prefix, next_no) = self.code_seed(context, input.product_id, tag).await?;
+
             let skus = Arc::clone(&self.skus);
             let scoped = context.clone();
             let product_id = input.product_id;
@@ -400,6 +554,7 @@ impl RegenerateProductSkus for SkuManagement {
                     let scoped = scoped.clone();
                     let desired = desired_for_tx.clone();
                     let removed = removed_for_tx.clone();
+                    let prefix = prefix.clone();
                     Box::pin(async move {
                         for sku in &removed {
                             skus.delete(&scoped, Some(executor), sku.sku_id).await?;
@@ -418,7 +573,13 @@ impl RegenerateProductSkus for SkuManagement {
                                         CreateArgs {
                                             product_id,
                                             selection_key: key.clone(),
-                                            code: None,
+                                            // Numbered as the combinations are built, so a
+                                            // fresh design reads 01, 02, 03.
+                                            code: format!(
+                                                "{prefix}-{:02}",
+                                                next_no + created.len() as u32
+                                            ),
+                                            barcode: None,
                                             variant_selection_ids: selection_ids.clone(),
                                             created_by: scoped.actor_id(),
                                         },

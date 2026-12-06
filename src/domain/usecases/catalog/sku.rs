@@ -20,6 +20,16 @@ pub trait ManageSku: Send + Sync {
         input: SetSkuCode,
     ) -> UsecaseFuture<'a, ProductSku>;
 
+    /// Replace the operator-facing fields of one SKU.
+    ///
+    /// Code and barcode are written as given (either may be cleared); `is_active`
+    /// is optional, so the dialog's save and the row's toggle can share one path.
+    fn update_sku<'a>(
+        &'a self,
+        context: &'a AppContext,
+        input: UpdateSku,
+    ) -> UsecaseFuture<'a, ProductSku>;
+
     /// Delete one SKU. A SKU that still holds stock must be handled first.
     fn delete_sku<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, ()>;
 }
@@ -29,6 +39,17 @@ pub struct SetSkuCode {
     pub sku_id: i64,
     /// `None` clears the code.
     pub code: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UpdateSku {
+    pub sku_id: i64,
+    /// Absent leaves the code alone; `Some(None)` is refused (it cannot be cleared).
+    pub code: Option<Option<String>>,
+    /// Absent leaves the barcode alone; `Some(None)` clears it.
+    pub barcode: Option<Option<String>>,
+    /// `None` leaves the flag alone, which is what the row's toggle sends.
+    pub is_active: Option<bool>,
 }
 
 /// Reconcile a product's SKUs with its current variant design.

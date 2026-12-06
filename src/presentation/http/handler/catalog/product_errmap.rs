@@ -23,10 +23,9 @@ pub(crate) fn create_product_error(error: UsecaseError) -> ApiError {
             "PRODUCT_CODE_INVALID",
             "letters, digits, and . _ / + - only, at most 64 characters",
         ),
-        UsecaseError::Validation(ValidatorError::ProductCodeRequired) => ApiError::bad_request(
-            "PRODUCT_CODE_REQUIRED",
-            "A product needs an item code.",
-        ),
+        UsecaseError::Validation(ValidatorError::ProductCodeRequired) => {
+            ApiError::bad_request("PRODUCT_CODE_REQUIRED", "A product needs an item code.")
+        }
         UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
             ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
         }
@@ -77,10 +76,9 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
             "PRODUCT_CODE_INVALID",
             "letters, digits, and . _ / + - only, at most 64 characters",
         ),
-        UsecaseError::Validation(ValidatorError::ProductCodeRequired) => ApiError::bad_request(
-            "PRODUCT_CODE_REQUIRED",
-            "A product needs an item code.",
-        ),
+        UsecaseError::Validation(ValidatorError::ProductCodeRequired) => {
+            ApiError::bad_request("PRODUCT_CODE_REQUIRED", "A product needs an item code.")
+        }
         UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
             ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
         }

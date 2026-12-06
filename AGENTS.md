@@ -78,7 +78,7 @@ Seventeen tables, in dependency order:
 | `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`.                                                                                   |
-| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` and `barcode` are optional operational identifiers, unique when set.    |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is the required, catalog-unique internal item code.                      |
 | `product_images`             | Global pictures of a product, ordered by `position`; position 0 is the cover.                                                              |
 | `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
 | `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
@@ -606,13 +606,27 @@ POST   /locations/{id}/deactivate
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
 
-**Products carry two operational codes.** `code` is the internal item code a label
-prints or an import matches; `barcode` is the EAN/UPC on the packaging. Both are
-optional and unique across the catalog when set — `NULL` is distinct in a unique
-index, so no partial index is needed. `PATCH /v1/products/{id}` distinguishes
-"leave it alone" from "clear it" because the DTO reads the field as
-`Option<Option<String>>`: an absent key is unchanged, `null` clears, a string sets.
-`product_skus.code` is separate and stays the per-combination barcode.
+**A product carries one code; a SKU carries the code and the barcode.**
+`products.code` is the internal item code a label prints or an import matches. It is
+**required** and unique across the catalog, because a product without one cannot be
+labelled; the dashboard proposes a short `PAS-…` value when its dialog opens, and
+`POST`/`PATCH` refuse a missing or blank one with `PRODUCT_CODE_REQUIRED`.
+`PATCH /v1/products/{id}` still distinguishes "leave it alone" from "clear it"
+through `Option<Option<String>>`, but clearing is now refused.
+
+`product_skus.code` is the per-combination item code, **generated** as
+`{product.code}-NN` when regeneration creates the SKU. It is required and unique per
+product. `product_skus.barcode` is the printed EAN/UPC for that combination —
+optional, unique per product when set, and a different field from the code. The
+product's own `barcode` column was dropped: the barcode belongs to the thing on the
+shelf, which is the SKU.
+
+`product_skus.is_active` says whether a combination is currently sold. Regeneration
+produces every permutation and some are never stocked, so a SKU is switched off
+rather than deleted, keeping its prices and stock; `GET …/skus` orders active rows
+first. `PATCH /v1/skus/{id}` takes `code`, `barcode`, and `is_active`, each absent-or-
+set, so the row's toggle can send only `is_active` without blanking a code it never
+showed.
 
 **Image uploads are multipart on both owners.** `POST /v1/products/{id}/images`
 and `POST /v1/skus/{id}/images` take an `image` part and an optional `alt_text`

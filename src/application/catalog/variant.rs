@@ -393,7 +393,9 @@ impl ManageVariantSelection for VariantManagement {
                 .await
             {
                 Ok(selection) => {
-                    if let Err(error) = self.purge_skus(context, lost_ids.clone(), lost_keys, tag).await
+                    if let Err(error) = self
+                        .purge_skus(context, lost_ids.clone(), lost_keys, tag)
+                        .await
                     {
                         self.log_usecase_error(context, tag, &error);
                         return Err(error);
@@ -469,11 +471,7 @@ impl ManageVariantSelection for VariantManagement {
         })
     }
 
-    fn delete_selection<'a>(
-        &'a self,
-        context: &'a AppContext,
-        id: i64,
-    ) -> UsecaseFuture<'a, ()> {
+    fn delete_selection<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, ()> {
         Box::pin(async move {
             self.permission_guard
                 .require(context, &[SELECTION_MANAGE])
@@ -516,7 +514,11 @@ impl ManageVariantSelection for VariantManagement {
                 .list_by_variant(context, None, product_variant_id)
                 .await
                 .map_err(|error| {
-                    self.log_repository_error(context, "application/catalog/selection/list", &error);
+                    self.log_repository_error(
+                        context,
+                        "application/catalog/selection/list",
+                        &error,
+                    );
                     UsecaseError::Repository(error)
                 })
         })

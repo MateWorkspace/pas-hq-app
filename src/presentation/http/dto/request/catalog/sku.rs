@@ -1,19 +1,41 @@
 use serde::Deserialize;
 
-use crate::domain::usecases::catalog::sku::{RegenerateProductSkusInput, SetSkuCode};
+use crate::domain::usecases::catalog::sku::{RegenerateProductSkusInput, UpdateSku};
 
+/// The operator-facing fields of one SKU.
+///
+/// The dialog sends code and barcode together; the row's toggle sends only
+/// `is_active`, which is why that field is optional and the other two are written
+/// as given (a missing one clears it).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SetSkuCodeRequest {
-    /// Omit or send `null` to clear the code.
-    pub code: Option<String>,
+pub struct UpdateSkuRequest {
+    /// Absent leaves the code alone; a string sets it. `null` is refused downstream.
+    #[serde(default, deserialize_with = "double_option")]
+    pub code: Option<Option<String>>,
+    /// Absent leaves the barcode alone; `null` clears it; a string sets it.
+    #[serde(default, deserialize_with = "double_option")]
+    pub barcode: Option<Option<String>>,
+    #[serde(default)]
+    pub is_active: Option<bool>,
 }
 
-impl SetSkuCodeRequest {
-    pub(crate) fn into_set(self, sku_id: i64) -> SetSkuCode {
-        SetSkuCode {
+/// Tell "key absent" from "key present and null".
+fn double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+impl UpdateSkuRequest {
+    pub(crate) fn into_set(self, sku_id: i64) -> UpdateSku {
+        UpdateSku {
             sku_id,
             code: self.code,
+            barcode: self.barcode,
+            is_active: self.is_active,
         }
     }
 }

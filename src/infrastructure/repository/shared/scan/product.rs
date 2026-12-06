@@ -10,7 +10,6 @@ pub(crate) fn decode(row: &PgRow) -> Result<Product, sqlx::Error> {
         manufacturer: row.try_get("manufacturer")?,
         description: row.try_get("description")?,
         code: row.try_get("code")?,
-        barcode: row.try_get("barcode")?,
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
         created_by: row.try_get("created_by")?,

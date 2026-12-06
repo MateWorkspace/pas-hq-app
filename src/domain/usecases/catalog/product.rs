@@ -39,8 +39,6 @@ pub struct CreateProduct {
     pub description: String,
     /// Internal item code. An empty string is stored as absent.
     pub code: Option<String>,
-    /// Printed barcode. An empty string is stored as absent.
-    pub barcode: Option<String>,
 }
 
 /// A partial edit. `Option<String>` leaves a field alone; the `set_*` flag says the
@@ -54,8 +52,6 @@ pub struct UpdateProduct {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
-    pub barcode: Option<String>,
-    pub set_barcode: bool,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

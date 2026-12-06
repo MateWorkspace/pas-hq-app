@@ -457,6 +457,13 @@ impl ManageSku for StubSku {
     ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::ProductSku> {
         unreachable_repository()
     }
+    fn update_sku<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::catalog::sku::UpdateSku,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::models::entity::ProductSku> {
+        unreachable_repository()
+    }
     fn delete_sku<'a>(&'a self, _: &'a AppContext, _: i64) -> UsecaseFuture<'a, ()> {
         unreachable_repository()
     }

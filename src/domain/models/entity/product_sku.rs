@@ -9,7 +9,12 @@ pub struct ProductSku {
     pub id: i64,
     pub product_id: i64,
     pub selection_key: String,
-    pub code: Option<String>,
+    /// Internal item code, generated as `{product.code}-NN`.
+    pub code: String,
+    /// Printed EAN/UPC for this combination. Separate from the code.
+    pub barcode: Option<String>,
+    /// Whether this combination is currently sold.
+    pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
     pub created_by: Option<i64>,

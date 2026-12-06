@@ -14,7 +14,6 @@ pub struct Product {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
-    pub barcode: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
     pub created_by: Option<i64>,

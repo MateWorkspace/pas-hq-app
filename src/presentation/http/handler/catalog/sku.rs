@@ -15,7 +15,7 @@ use crate::presentation::http::{
     Dependencies,
     dto::{
         request::{
-            catalog::sku::{RegenerateQuery, SetSkuCodeRequest},
+            catalog::sku::{RegenerateQuery, UpdateSkuRequest},
             path::IdPath,
         },
         response::error::ApiError,
@@ -24,14 +24,14 @@ use crate::presentation::http::{
 };
 
 use super::sku_errmap::{
-    delete_sku_error, list_skus_error, regenerate_skus_error, set_sku_code_error,
+    delete_sku_error, list_skus_error, regenerate_skus_error, update_sku_error,
 };
 
 pub(crate) fn routes() -> Router<Arc<Dependencies>> {
     Router::new()
         .route("/v1/products/{id}/skus", get(list_skus))
         .route("/v1/products/{id}/skus/regenerate", post(regenerate_skus))
-        .route("/v1/skus/{id}", patch(set_sku_code).delete(delete_sku))
+        .route("/v1/skus/{id}", patch(update_sku).delete(delete_sku))
 }
 
 async fn list_skus(
@@ -67,20 +67,20 @@ async fn list_skus(
     ))
 }
 
-async fn set_sku_code(
+async fn update_sku(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
     path: Result<Path<IdPath>, PathRejection>,
-    payload: Result<Json<SetSkuCodeRequest>, JsonRejection>,
+    payload: Result<Json<UpdateSkuRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Path(path) = path?;
     let Json(request) = payload?;
 
     let sku = dependencies
         .manage_sku
-        .set_sku_code(&context, request.into_set(path.id))
+        .update_sku(&context, request.into_set(path.id))
         .await
-        .map_err(set_sku_code_error)?;
+        .map_err(update_sku_error)?;
 
     Ok(Json(
         crate::presentation::http::dto::response::catalog::sku(sku),

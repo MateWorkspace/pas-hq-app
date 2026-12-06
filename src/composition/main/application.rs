@@ -195,6 +195,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     let manage_variant_selection: Arc<dyn ManageVariantSelection> = variants;
 
     let skus = Arc::new(SkuManagement::new(
+        infrastructure.products.clone(),
+        infrastructure.product_validator.clone(),
         infrastructure.skus.clone(),
         infrastructure.sku_images.clone(),
         infrastructure.object_storage.clone(),

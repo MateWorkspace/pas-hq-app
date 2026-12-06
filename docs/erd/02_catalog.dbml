@@ -3,10 +3,10 @@ Table products [headercolor: #F97316] {
 A product model identified by brand, model, and manufacturer. Variants, their
 selections, and concrete SKUs live in child tables.
 
-code and barcode are the operational identifiers: what a label prints, what a
-counter scans, what an import matches. Both are optional and unique across the
-catalog when set — NULL is distinct in a unique index, so no partial index is
-needed. Neither is a join key; product_skus.code is the per-combination barcode.
+code is the operational identifier: what a label prints, what an import matches.
+It is required and unique across the catalog, because a product without one cannot
+be labelled. The printed barcode is not a product field: it belongs to the thing on
+the shelf, which is the SKU.
 '''
 
     id           BIGINT      [pk, increment]
@@ -14,8 +14,7 @@ needed. Neither is a join key; product_skus.code is the per-combination barcode.
     model        TEXT        [not null]
     manufacturer TEXT        [not null]
     description  TEXT        [not null, default: '']
-    code         TEXT        [note: 'Optional internal item code for operations. Unique across the catalog when set.']
-    barcode      TEXT        [note: 'Optional EAN/UPC. A SKU-specific barcode belongs in product_skus.code.']
+    code         TEXT        [not null, note: 'Internal item code for operations. Required and unique across the catalog.']
     created_at   timestamptz [not null, default: `NOW()`]
     updated_at   timestamptz
     created_by   BIGINT
@@ -24,7 +23,6 @@ needed. Neither is a join key; product_skus.code is the per-combination barcode.
     Indexes {
         (brand, model, manufacturer) [unique, name: 'uq_products_brand_model_manufacturer']
         code                         [unique, name: 'uq_products_code']
-        barcode                      [unique, name: 'uq_products_barcode']
     }
 }
 
@@ -98,14 +96,25 @@ write-off so audited stock is not destroyed unaccounted for.
 selection_key is the deterministic identity: the sorted selection identifiers joined by
 "-". A newly generated SKU has no price, because prices fall back from an outlet row to
 the global row of the same SKU, never to a product-wide default.
-code is an optional immutable business identifier for labels, barcodes, or imports —
-a value, never a join key.
+code is the internal item code, generated from the product's own code as
+`{product.code}-NN` when the SKU is created. It is required and unique per product, so
+every combination can be labelled without anyone inventing a value. barcode is the
+separate printed EAN/UPC for that combination — still optional, unique per product
+when set, and never the same field as the code.
+
+is_active says whether the combination is currently sold. Generation produces every
+permutation, and some are never stocked, so a SKU can be switched off while keeping
+its prices and stock. The list orders active rows first. A newly generated SKU has no
+price, because prices fall back from an outlet row to the global row of the same SKU,
+never to a product-wide default.
 '''
 
     id            BIGINT      [pk, increment]
     product_id    BIGINT      [not null]
     selection_key TEXT        [not null, default: '', note: 'Sorted selection identifiers joined by "-"; empty when the product has no variants.']
-    code          TEXT        [note: 'Optional immutable business identifier; unique per product when set.']
+    code          TEXT        [not null, note: 'Internal item code, generated as {product.code}-NN. Required and unique per product.']
+    barcode       TEXT        [note: 'Printed EAN/UPC for this combination. Optional, unique per product when set.']
+    is_active     BOOLEAN     [not null, default: true, note: 'Whether this combination is currently sold. Deactivating keeps prices and stock.']
     created_at    timestamptz [not null, default: `NOW()`]
     updated_at    timestamptz
     created_by    BIGINT
@@ -114,6 +123,7 @@ a value, never a join key.
     Indexes {
         (product_id, selection_key) [unique, name: 'uq_product_skus_product_id_selection_key']
         (product_id, code)          [unique, name: 'uq_product_skus_product_id_code']
+        (product_id, barcode)       [unique, name: 'uq_product_skus_product_id_barcode']
     }
 }
 

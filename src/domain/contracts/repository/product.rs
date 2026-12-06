@@ -57,7 +57,6 @@ pub struct CreateArgs {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
-    pub barcode: Option<String>,
     pub created_by: Option<i64>,
 }
 
@@ -74,8 +73,6 @@ pub struct UpdateArgs {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
-    pub barcode: Option<String>,
-    pub set_barcode: bool,
     pub updated_by: Option<i64>,
 }
 

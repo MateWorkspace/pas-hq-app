@@ -61,6 +61,7 @@ pub enum RepositoryError {
     ProductSkuNotFound,
     ProductSkuSelectionConflict,
     ProductSkuCodeConflict,
+    ProductSkuBarcodeConflict,
 
     PriceNotFound,
     PriceConflict,
@@ -115,6 +116,7 @@ impl RepositoryError {
             Self::ProductSkuNotFound => "PRODUCT_SKU_NOT_FOUND",
             Self::ProductSkuSelectionConflict => "PRODUCT_SKU_SELECTION_CONFLICT",
             Self::ProductSkuCodeConflict => "PRODUCT_SKU_CODE_CONFLICT",
+            Self::ProductSkuBarcodeConflict => "PRODUCT_SKU_BARCODE_CONFLICT",
             Self::PriceNotFound => "PRICE_NOT_FOUND",
             Self::PriceConflict => "PRICE_CONFLICT",
             Self::InventoryNotFound => "INVENTORY_NOT_FOUND",
@@ -174,6 +176,7 @@ impl fmt::Display for RepositoryError {
                 "product SKU selection combination conflicts with existing data"
             }
             Self::ProductSkuCodeConflict => "product SKU code conflicts with existing data",
+            Self::ProductSkuBarcodeConflict => "product SKU barcode conflicts with existing data",
             Self::PriceNotFound => "price was not found",
             Self::PriceConflict => "price conflicts with existing data",
             Self::InventoryNotFound => "inventory was not found",

@@ -4,7 +4,7 @@ use crate::domain::contracts::repository::product::{CreateArgs, ListArgs, Update
 
 use super::super::shared::query::{push_name_contains, push_name_contains_any, push_pagination};
 
-const COLUMNS: &str = "id, brand, model, manufacturer, description, code, barcode, created_at, updated_at, created_by, updated_by";
+const COLUMNS: &str = "id, brand, model, manufacturer, description, code, created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -14,7 +14,7 @@ fn select() -> QueryBuilder<Postgres> {
 
 pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new(
-        "INSERT INTO products (brand, model, manufacturer, description, code, barcode, created_by) VALUES (",
+        "INSERT INTO products (brand, model, manufacturer, description, code, created_by) VALUES (",
     );
     {
         let mut values = query.separated(", ");
@@ -23,7 +23,6 @@ pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
         values.push_bind(input.manufacturer.clone());
         values.push_bind(input.description.clone());
         values.push_bind(input.code.clone());
-        values.push_bind(input.barcode.clone());
         values.push_bind(input.created_by);
     }
     query.push(") RETURNING ").push(COLUMNS);
@@ -49,11 +48,7 @@ fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
      * reaching for a second field.
      */
     if let Some(value) = &filter.name_contains {
-        push_name_contains_any(
-            query,
-            &["model", "brand", "manufacturer", "code", "barcode"],
-            value,
-        );
+        push_name_contains_any(query, &["model", "brand", "manufacturer", "code"], value);
     }
 }
 
@@ -77,7 +72,6 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         && input.manufacturer.is_none()
         && input.description.is_none()
         && !input.set_code
-        && !input.set_barcode
     {
         return find_by_id(id);
     }
@@ -104,10 +98,6 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         if input.set_code {
             sets.push("code = ")
                 .push_bind_unseparated(input.code.clone());
-        }
-        if input.set_barcode {
-            sets.push("barcode = ")
-                .push_bind_unseparated(input.barcode.clone());
         }
         sets.push("updated_at = NOW()");
         sets.push("updated_by = ")

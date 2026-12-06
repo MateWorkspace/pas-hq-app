@@ -99,6 +99,9 @@ fn classify_sqlstate(code: &str, constraint: Option<&str>) -> Option<RepositoryE
                 RepositoryError::ProductSkuSelectionConflict
             }
             Some("uq_product_skus_product_id_code") => RepositoryError::ProductSkuCodeConflict,
+            Some("uq_product_skus_product_id_barcode") => {
+                RepositoryError::ProductSkuBarcodeConflict
+            }
             Some("uq_products_code") => RepositoryError::ProductCodeConflict,
             Some("uq_products_barcode") => RepositoryError::ProductBarcodeConflict,
             Some("uq_product_images_object_key" | "uq_product_sku_images_object_key") => {

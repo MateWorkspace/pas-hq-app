@@ -20,7 +20,9 @@ pub enum UsecaseError {
     ///
     /// Carries the count so the refusal can say how many would go; the deletion
     /// itself stays the caller's decision, taken explicitly.
-    SkuDeletionRefused { removing: usize },
+    SkuDeletionRefused {
+        removing: usize,
+    },
     /// A variant has no selectable values, so no combination can be built from it.
     VariantHasNoSelections,
 }

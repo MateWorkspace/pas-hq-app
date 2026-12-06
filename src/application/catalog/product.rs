@@ -135,13 +135,6 @@ impl ManageProduct for ProductManagement {
                 self.log_validation_error(context, "application/catalog/product/create", &error);
                 return Err(UsecaseError::Validation(error));
             }
-            let barcode = normalized(input.barcode);
-            if let Some(barcode) = &barcode
-                && let Err(error) = self.validator.barcode(context, barcode)
-            {
-                self.log_validation_error(context, "application/catalog/product/create", &error);
-                return Err(UsecaseError::Validation(error));
-            }
 
             match self
                 .products
@@ -154,7 +147,6 @@ impl ManageProduct for ProductManagement {
                         manufacturer: input.manufacturer,
                         description: input.description,
                         code: Some(code.clone()),
-                        barcode,
                         created_by: context.actor_id(),
                     },
                 )
@@ -244,17 +236,6 @@ impl ManageProduct for ProductManagement {
                 self.log_validation_error(context, "application/catalog/product/update", &error);
                 return Err(UsecaseError::Validation(error));
             }
-            let barcode = if input.set_barcode {
-                normalized(input.barcode)
-            } else {
-                None
-            };
-            if let Some(barcode) = &barcode
-                && let Err(error) = self.validator.barcode(context, barcode)
-            {
-                self.log_validation_error(context, "application/catalog/product/update", &error);
-                return Err(UsecaseError::Validation(error));
-            }
 
             match self
                 .products
@@ -269,8 +250,6 @@ impl ManageProduct for ProductManagement {
                         description: input.description,
                         code,
                         set_code: input.set_code,
-                        barcode,
-                        set_barcode: input.set_barcode,
                         updated_by: context.actor_id(),
                     },
                 )

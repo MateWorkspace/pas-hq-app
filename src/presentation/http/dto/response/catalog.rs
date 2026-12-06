@@ -15,7 +15,6 @@ pub struct ProductResponse {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
-    pub barcode: Option<String>,
     /// Presigned URL of the position-0 image, or `None` when there is no cover.
     /// Only the list and the detail read it; it is filled by the handler.
     pub cover_url: Option<String>,
@@ -50,7 +49,11 @@ pub struct SkuResponse {
     pub id: i64,
     pub product_id: i64,
     pub selection_key: String,
-    pub code: Option<String>,
+    pub code: String,
+    /// Printed EAN/UPC for this combination.
+    pub barcode: Option<String>,
+    /// Whether this combination is currently sold.
+    pub is_active: bool,
     /// Presigned URL of the position-0 image, or `None`.
     pub thumbnail_url: Option<String>,
     pub audit: AuditResponse,
@@ -90,7 +93,6 @@ pub(crate) fn product(value: Product) -> ProductResponse {
         manufacturer: value.manufacturer,
         description: value.description,
         code: value.code,
-        barcode: value.barcode,
         cover_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }
@@ -121,6 +123,8 @@ pub(crate) fn sku(value: ProductSku) -> SkuResponse {
         product_id: value.product_id,
         selection_key: value.selection_key,
         code: value.code,
+        barcode: value.barcode,
+        is_active: value.is_active,
         thumbnail_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }

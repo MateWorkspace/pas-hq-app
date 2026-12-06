@@ -12,8 +12,6 @@ pub struct CreateProductRequest {
     pub description: String,
     #[serde(default)]
     pub code: Option<String>,
-    #[serde(default)]
-    pub barcode: Option<String>,
 }
 
 impl From<CreateProductRequest> for CreateProduct {
@@ -24,17 +22,17 @@ impl From<CreateProductRequest> for CreateProduct {
             manufacturer: value.manufacturer,
             description: value.description,
             code: value.code,
-            barcode: value.barcode,
         }
     }
 }
 
 /// A partial edit.
 ///
-/// `code` and `barcode` are `Option<Option<String>>` and default to a missing outer
-/// layer, which lets JSON express all three states a PATCH needs: the key absent
-/// leaves the column alone, `null` clears it, and a string sets it. `Option<String>`
-/// alone could not tell "cleared" from "not mentioned".
+/// `code` is `Option<Option<String>>` and defaults to a missing outer layer, which
+/// lets JSON express all three states a PATCH needs: the key absent leaves the
+/// column alone, `null` clears it, and a string sets it. `Option<String>` alone
+/// could not tell "cleared" from "not mentioned". The barcode lives on the SKU and
+/// is edited there.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateProductRequest {
@@ -44,8 +42,6 @@ pub struct UpdateProductRequest {
     pub description: Option<String>,
     #[serde(default, deserialize_with = "double_option")]
     pub code: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub barcode: Option<Option<String>>,
 }
 
 impl UpdateProductRequest {
@@ -58,8 +54,6 @@ impl UpdateProductRequest {
             description: self.description,
             code: self.code.clone().flatten(),
             set_code: self.code.is_some(),
-            barcode: self.barcode.clone().flatten(),
-            set_barcode: self.barcode.is_some(),
         }
     }
 }

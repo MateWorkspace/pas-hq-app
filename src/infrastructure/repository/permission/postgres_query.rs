@@ -2,7 +2,7 @@ use sqlx::{Postgres, QueryBuilder};
 
 use crate::domain::contracts::repository::permission::ListArgs;
 
-use super::super::shared::query::{push_name_contains, push_pagination};
+use super::super::shared::query::{push_name_contains_any, push_pagination};
 
 const COLUMNS: &str = "id, slug, name, description, created_at";
 
@@ -30,8 +30,15 @@ pub(super) fn find_by_slug(slug: &str) -> QueryBuilder<Postgres> {
 /// The filter half, shared by the page and its count so they cannot drift.
 fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     query.push(" WHERE TRUE");
+    /*
+     * One box serves the name and the slug.
+     *
+     * A permission is known by both — `Create products` and `product:create` —
+     * and a reader searching for either is looking for the same row, so the term
+     * is matched against both rather than forcing them to guess which field.
+     */
     if let Some(value) = &filter.name_contains {
-        push_name_contains(query, "name", value);
+        push_name_contains_any(query, &["name", "slug"], value);
     }
 }
 

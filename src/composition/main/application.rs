@@ -183,6 +183,9 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     ));
 
     let variants = Arc::new(VariantManagement::new(
+        infrastructure.skus.clone(),
+        infrastructure.sku_images.clone(),
+        infrastructure.object_storage.clone(),
         infrastructure.variants.clone(),
         infrastructure.selections.clone(),
         permission_guard.clone(),

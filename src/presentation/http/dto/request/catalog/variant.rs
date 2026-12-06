@@ -9,6 +9,9 @@ use crate::domain::usecases::catalog::variant::{
 pub struct CreateVariantRequest {
     pub product_id: i64,
     pub name: String,
+    /// Set once the operator has agreed to the SKUs this change will delete.
+    #[serde(default)]
+    pub delete_skus: bool,
 }
 
 impl From<CreateVariantRequest> for CreateVariant {
@@ -16,6 +19,7 @@ impl From<CreateVariantRequest> for CreateVariant {
         Self {
             product_id: value.product_id,
             name: value.name,
+            delete_skus: value.delete_skus,
         }
     }
 }
@@ -42,6 +46,9 @@ pub struct CreateSelectionRequest {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    /// Set once the operator has agreed to the SKUs this change will delete.
+    #[serde(default)]
+    pub delete_skus: bool,
 }
 
 impl From<CreateSelectionRequest> for CreateSelection {
@@ -50,6 +57,7 @@ impl From<CreateSelectionRequest> for CreateSelection {
             product_variant_id: value.product_variant_id,
             name: value.name,
             description: value.description,
+            delete_skus: value.delete_skus,
         }
     }
 }

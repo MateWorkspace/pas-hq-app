@@ -84,8 +84,9 @@ where
 #[derive(Clone, Debug, Deserialize)]
 pub struct ListProductsQuery {
     pub brand_contains: Option<String>,
-    /// One term matched against the model, the code, and the barcode, so a scanned
-    /// barcode finds its product from the same box that takes a name.
+    /// One term matched against the model, the brand, the manufacturer, the code,
+    /// and the barcode, so a scanned barcode and a typed brand both find their
+    /// product from the same box that takes a name.
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
     pub limit: u32,

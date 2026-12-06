@@ -16,6 +16,13 @@ pub enum UsecaseError {
     Forbidden,
     Unauthorized,
     Database(sqlx::Error),
+    /// A design change would delete live SKUs and the caller did not confirm it.
+    ///
+    /// Carries the count so the refusal can say how many would go; the deletion
+    /// itself stays the caller's decision, taken explicitly.
+    SkuDeletionRefused { removing: usize },
+    /// A variant has no selectable values, so no combination can be built from it.
+    VariantHasNoSelections,
 }
 
 impl UsecaseError {
@@ -30,6 +37,8 @@ impl UsecaseError {
             Self::Forbidden => "FORBIDDEN",
             Self::Unauthorized => "UNAUTHORIZED",
             Self::Database(_) => "DATABASE_FAILURE",
+            Self::SkuDeletionRefused { .. } => "SKU_DELETION_REFUSED",
+            Self::VariantHasNoSelections => "VARIANT_HAS_NO_SELECTIONS",
         }
     }
 }
@@ -46,6 +55,12 @@ impl fmt::Display for UsecaseError {
             Self::Forbidden => formatter.write_str("permission is required for this operation"),
             Self::Unauthorized => formatter.write_str("the request is not authenticated"),
             Self::Database(error) => write!(formatter, "database operation failed: {error}"),
+            Self::SkuDeletionRefused { removing } => {
+                write!(formatter, "this change would delete {removing} SKUs")
+            }
+            Self::VariantHasNoSelections => {
+                formatter.write_str("the variant has no selections, so no SKUs can be built")
+            }
         }
     }
 }
@@ -58,6 +73,7 @@ impl StdError for UsecaseError {
             Self::Password(error) => Some(error),
             Self::Token(error) => Some(error),
             Self::ApiKey(error) => Some(error),
+            Self::VariantHasNoSelections | Self::SkuDeletionRefused { .. } => None,
             Self::Storage(error) => Some(error),
             Self::Database(error) => Some(error),
             Self::Forbidden | Self::Unauthorized => None,

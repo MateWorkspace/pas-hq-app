@@ -7,6 +7,16 @@ pub(crate) fn create_variant_error(error: UsecaseError) -> ApiError {
             "PERMISSION_DENIED",
             "You do not have permission to manage product variants.",
         ),
+        UsecaseError::SkuDeletionRefused { removing } => ApiError::conflict(
+            "SKU_DELETION_REFUSED",
+            format!(
+                "Adding this variant would delete {removing} existing SKUs, with their prices, stock, and pictures."
+            ),
+        ),
+        UsecaseError::VariantHasNoSelections => ApiError::conflict(
+            "VARIANT_HAS_NO_SELECTIONS",
+            "Every variant needs at least one option before its SKUs can be generated.",
+        ),
         UsecaseError::Repository(RepositoryError::ProductNotFound) => ApiError::not_found(
             "PRODUCT_NOT_FOUND",
             "The product you are adding a variant to does not exist.",
@@ -98,6 +108,16 @@ pub(crate) fn create_selection_error(error: UsecaseError) -> ApiError {
         UsecaseError::Forbidden => ApiError::forbidden(
             "PERMISSION_DENIED",
             "You do not have permission to manage variant selections.",
+        ),
+        UsecaseError::SkuDeletionRefused { removing } => ApiError::conflict(
+            "SKU_DELETION_REFUSED",
+            format!(
+                "Adding this option would delete {removing} existing SKUs, with their prices, stock, and pictures."
+            ),
+        ),
+        UsecaseError::VariantHasNoSelections => ApiError::conflict(
+            "VARIANT_HAS_NO_SELECTIONS",
+            "Every variant needs at least one option before its SKUs can be generated.",
         ),
         UsecaseError::Repository(RepositoryError::ProductVariantNotFound) => ApiError::not_found(
             "VARIANT_NOT_FOUND",

@@ -42,9 +42,18 @@ fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     if let Some(value) = &filter.brand_contains {
         push_name_contains(query, "brand", value);
     }
-    // The search box takes a model name or a scanned code, so all three match.
+    /*
+     * The search box takes any word a product is known by: the model, the brand
+     * that sits above it, the manufacturer, or a scanned code. One term over five
+     * columns, so a seller who types `anker` finds the Anker models without
+     * reaching for a second field.
+     */
     if let Some(value) = &filter.name_contains {
-        push_name_contains_any(query, &["model", "code", "barcode"], value);
+        push_name_contains_any(
+            query,
+            &["model", "brand", "manufacturer", "code", "barcode"],
+            value,
+        );
     }
 }
 

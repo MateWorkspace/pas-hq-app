@@ -104,10 +104,16 @@ Seventeen tables, in dependency order:
   it is deterministic, a regeneration is a _diff_: unchanged keys keep their
   prices and stock, missing keys are inserted, and keys that disappeared are
   deleted. Renaming a variant therefore never destroys stock.
-- **SKU regeneration is application work.** No foreign key can delete a SKU
-  because its child count dropped, so deleting a variant or selection leaves
-  SKUs in place. The application must recompute the valid key set and delete the
-  SKUs whose key is not in it, inside the same transaction as the design change.
+- **SKU reconciliation is application work, and a design change runs it.** No
+  foreign key can delete a SKU because its child count dropped, so the
+  application recomputes the valid key set and deletes the SKUs whose key is not
+  in it. Adding a variant or an option invalidates every key that exists, so
+  `POST /v1/variants` and `POST /v1/selections` reconcile themselves: they count
+  the SKUs the change would orphan and answer `409 SKU_DELETION_REFUSED` unless
+  the request carries `delete_skus: true`. With the flag they create the
+  dimension or value, delete those SKUs (taking prices, stock, and image rows
+  with them), and purge the objects afterwards — keys read before the delete.
+  A product with no SKUs needs no confirmation, because nothing would be lost.
 - **Image rows cascade; objects do not.** `product_images` cascades from the
   product and `product_sku_images` from the SKU, but the objects live in a bucket
   the database cannot reach. Any path that deletes a product, deletes a SKU, or

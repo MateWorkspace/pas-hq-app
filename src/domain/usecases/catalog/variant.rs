@@ -35,6 +35,12 @@ pub trait ManageVariant: Send + Sync {
 pub struct CreateVariant {
     pub product_id: i64,
     pub name: String,
+    /// The caller has been told the live SKUs would be deleted, and accepts it.
+    ///
+    /// False on every first attempt, so an unconfirmed request is refused rather
+    /// than silently destroying prices and stock. A design with no SKUs yet is
+    /// unaffected: nothing would be removed, so nothing needs confirming.
+    pub delete_skus: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -71,6 +77,8 @@ pub struct CreateSelection {
     pub product_variant_id: i64,
     pub name: String,
     pub description: String,
+    /// See `CreateVariant::delete_skus`.
+    pub delete_skus: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

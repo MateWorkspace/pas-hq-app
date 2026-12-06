@@ -112,10 +112,26 @@ impl ManageProduct for ProductManagement {
                 return Err(UsecaseError::Validation(error));
             }
 
+            /*
+             * The code is required now, not optional.
+             *
+             * It is the item's operational identifier, so a product without one could
+             * not be labelled or imported. The dashboard fills it in before the form
+             * is shown; a client that sends nothing is refused rather than stored with
+             * a hole.
+             */
             let code = normalized(input.code);
-            if let Some(code) = &code
-                && let Err(error) = self.validator.code(context, code)
-            {
+            let Some(code) = &code else {
+                self.log_validation_error(
+                    context,
+                    "application/catalog/product/create",
+                    &ValidatorError::ProductCodeRequired,
+                );
+                return Err(UsecaseError::Validation(
+                    ValidatorError::ProductCodeRequired,
+                ));
+            };
+            if let Err(error) = self.validator.code(context, code) {
                 self.log_validation_error(context, "application/catalog/product/create", &error);
                 return Err(UsecaseError::Validation(error));
             }
@@ -137,7 +153,7 @@ impl ManageProduct for ProductManagement {
                         model: input.model,
                         manufacturer: input.manufacturer,
                         description: input.description,
-                        code,
+                        code: Some(code.clone()),
                         barcode,
                         created_by: context.actor_id(),
                     },
@@ -201,13 +217,27 @@ impl ManageProduct for ProductManagement {
                 return Err(UsecaseError::Validation(error));
             }
 
-            // Only a sent code is validated; an unsent one stays untouched, and an
-            // empty string is the caller's way of clearing it.
+            /*
+             * A sent code is validated; an unsent one stays untouched.
+             *
+             * An empty string no longer clears it: the column is required, so a
+             * request to blank it is refused in the same voice as a missing one.
+             */
             let code = if input.set_code {
                 normalized(input.code)
             } else {
                 None
             };
+            if input.set_code && code.is_none() {
+                self.log_validation_error(
+                    context,
+                    "application/catalog/product/update",
+                    &ValidatorError::ProductCodeRequired,
+                );
+                return Err(UsecaseError::Validation(
+                    ValidatorError::ProductCodeRequired,
+                ));
+            }
             if let Some(code) = &code
                 && let Err(error) = self.validator.code(context, code)
             {

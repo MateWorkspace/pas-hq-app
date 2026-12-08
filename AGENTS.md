@@ -78,7 +78,7 @@ Seventeen tables, in dependency order:
 | `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`.                                                                                   |
-| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is the required, catalog-unique internal item code.                      |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown.      |
 | `product_images`             | Global pictures of a product, ordered by `position`; position 0 is the cover.                                                              |
 | `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
 | `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
@@ -605,6 +605,13 @@ POST   /locations/{id}/deactivate
 
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
+
+**A product description is Markdown prose, and long.** `products.description` holds
+Markdown written on the product's own page, rendered by the dashboard after
+sanitising. It is not a field on the create or edit dialog, so a new product starts
+empty. Its ceiling is `PRODUCT_DESCRIPTION_MAX_CHARS` (10,000) rather than the
+500-character `DESCRIPTION_MAX_CHARS` used for one-line notes on roles, locations,
+and selections — the two limits are separate on purpose.
 
 **A product carries one code; a SKU carries the code and the barcode.**
 `products.code` is the internal item code a label prints or an import matches. It is

@@ -8,8 +8,8 @@ use crate::domain::{
 };
 
 use super::shared::{
-    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN, DESCRIPTION_MAX_CHARS,
-    reject,
+    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN,
+    PRODUCT_DESCRIPTION_MAX_CHARS, reject,
 };
 
 /// Field rules for product models.
@@ -72,7 +72,7 @@ impl ProductValidator for RegexProductValidator {
     }
 
     fn description(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError> {
-        if value.chars().count() > DESCRIPTION_MAX_CHARS {
+        if value.chars().count() > PRODUCT_DESCRIPTION_MAX_CHARS {
             reject(
                 self.logger.as_ref(),
                 context,

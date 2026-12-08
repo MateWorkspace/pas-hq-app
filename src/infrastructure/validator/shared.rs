@@ -22,6 +22,13 @@ pub(crate) const NAME_MAX_CHARS: usize = 100;
 pub(crate) const SLUG_MIN_CHARS: usize = 2;
 pub(crate) const SLUG_MAX_CHARS: usize = 64;
 pub(crate) const DESCRIPTION_MAX_CHARS: usize = 500;
+
+/// A product description is long-form markdown, so it gets its own ceiling.
+///
+/// The 500 above is for one-line notes on a role, a location, or a selection. A
+/// product's page is where a seller explains the thing — headings, lists, a table
+/// of specifications — and 500 characters ends before the first paragraph does.
+pub(crate) const PRODUCT_DESCRIPTION_MAX_CHARS: usize = 10_000;
 pub(crate) const BIO_MAX_CHARS: usize = 1_000;
 /// An internal item code: what a label prints, so no spaces and printable ASCII.
 pub(crate) const CODE_PATTERN: &str = r"\A[A-Za-z0-9._/+-]{1,64}\z";

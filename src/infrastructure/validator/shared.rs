@@ -22,6 +22,8 @@ pub(crate) const NAME_MAX_CHARS: usize = 100;
 pub(crate) const SLUG_MIN_CHARS: usize = 2;
 pub(crate) const SLUG_MAX_CHARS: usize = 64;
 pub(crate) const DESCRIPTION_MAX_CHARS: usize = 500;
+/// A postal address is a label and a delivery line, not prose.
+pub(crate) const ADDRESS_MAX_CHARS: usize = 300;
 
 /// A product description is long-form markdown, so it gets its own ceiling.
 ///

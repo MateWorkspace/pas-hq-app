@@ -42,6 +42,7 @@ pub enum ValidatorError {
     LocationNameTooLong,
     LocationNameInvalid,
     LocationDescriptionTooLong,
+    LocationAddressTooLong,
 
     ApiKeyNameTooShort,
     ApiKeyNameTooLong,
@@ -92,6 +93,7 @@ impl ValidatorError {
             Self::LocationNameTooLong => "LOCATION_NAME_TOO_LONG",
             Self::LocationNameInvalid => "LOCATION_NAME_INVALID",
             Self::LocationDescriptionTooLong => "LOCATION_DESCRIPTION_TOO_LONG",
+            Self::LocationAddressTooLong => "LOCATION_ADDRESS_TOO_LONG",
             Self::ApiKeyNameTooShort => "API_KEY_NAME_TOO_SHORT",
             Self::ApiKeyNameTooLong => "API_KEY_NAME_TOO_LONG",
             Self::ApiKeyNameInvalid => "API_KEY_NAME_INVALID",
@@ -142,6 +144,7 @@ impl fmt::Display for ValidatorError {
             Self::LocationNameTooLong => "location name is too long",
             Self::LocationNameInvalid => "location name is invalid",
             Self::LocationDescriptionTooLong => "location description is too long",
+            Self::LocationAddressTooLong => "location address is too long",
             Self::ApiKeyNameTooShort => "api key name is too short",
             Self::ApiKeyNameTooLong => "api key name is too long",
             Self::ApiKeyNameInvalid => "api key name is invalid",

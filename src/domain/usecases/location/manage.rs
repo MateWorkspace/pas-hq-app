@@ -42,6 +42,7 @@ pub struct CreateLocation {
     pub kind: LocationKind,
     pub name: String,
     pub description: String,
+    pub address: String,
     pub location_lat: Option<f64>,
     pub location_lng: Option<f64>,
 }
@@ -52,6 +53,7 @@ pub struct UpdateLocation {
     pub kind: Option<LocationKind>,
     pub name: Option<String>,
     pub description: Option<String>,
+    pub address: Option<String>,
     pub location_lat: Option<f64>,
     pub location_lng: Option<f64>,
     pub is_active: Option<bool>,
@@ -61,6 +63,7 @@ pub struct UpdateLocation {
 pub struct ListLocations {
     pub kind: Option<LocationKind>,
     pub is_active: Option<bool>,
+    /// Matched against the name **and** the address.
     pub name_contains: Option<String>,
     pub page: Page,
 }

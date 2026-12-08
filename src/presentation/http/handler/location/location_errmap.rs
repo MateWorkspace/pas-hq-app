@@ -16,6 +16,9 @@ pub(crate) fn create_location_error(error: UsecaseError) -> ApiError {
         UsecaseError::Validation(ValidatorError::LocationDescriptionTooLong) => {
             ApiError::bad_request("LOCATION_DESCRIPTION_TOO_LONG", "at most 500 characters")
         }
+        UsecaseError::Validation(ValidatorError::LocationAddressTooLong) => {
+            ApiError::bad_request("LOCATION_ADDRESS_TOO_LONG", "at most 300 characters")
+        }
         UsecaseError::Repository(RepositoryError::LocationNameConflict) => ApiError::conflict(
             "LOCATION_NAME_TAKEN",
             "Another location already uses this name.",
@@ -45,6 +48,9 @@ pub(crate) fn update_location_error(error: UsecaseError) -> ApiError {
         }
         UsecaseError::Validation(ValidatorError::LocationDescriptionTooLong) => {
             ApiError::bad_request("LOCATION_DESCRIPTION_TOO_LONG", "at most 500 characters")
+        }
+        UsecaseError::Validation(ValidatorError::LocationAddressTooLong) => {
+            ApiError::bad_request("LOCATION_ADDRESS_TOO_LONG", "at most 300 characters")
         }
         UsecaseError::Repository(RepositoryError::LocationNotFound) => ApiError::not_found(
             "LOCATION_NOT_FOUND",

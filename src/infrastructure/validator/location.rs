@@ -5,7 +5,9 @@ use crate::domain::{
     models::{AppContext, ValidatorError},
 };
 
-use super::shared::{DESCRIPTION_MAX_CHARS, NAME_MAX_CHARS, NAME_MIN_CHARS, reject};
+use super::shared::{
+    ADDRESS_MAX_CHARS, DESCRIPTION_MAX_CHARS, NAME_MAX_CHARS, NAME_MIN_CHARS, reject,
+};
 
 /// Field rules for stock-holding sites.
 pub struct RegexLocationValidator {
@@ -52,6 +54,25 @@ impl LocationValidator for RegexLocationValidator {
                 self.logger.as_ref(),
                 context,
                 "validator/location/description",
+                error,
+            ),
+            None => Ok(()),
+        }
+    }
+
+    /// Optional, so an empty address is valid; only the ceiling is enforced.
+    fn address(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError> {
+        let error = if value.chars().count() > ADDRESS_MAX_CHARS {
+            Some(ValidatorError::LocationAddressTooLong)
+        } else {
+            None
+        };
+
+        match error {
+            Some(error) => reject(
+                self.logger.as_ref(),
+                context,
+                "validator/location/address",
                 error,
             ),
             None => Ok(()),

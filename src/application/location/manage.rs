@@ -79,6 +79,10 @@ impl ManageLocation for LocationManagement {
                 self.log_validation_error(context, "application/location/create", &error);
                 return Err(UsecaseError::Validation(error));
             }
+            if let Err(error) = self.validator.address(context, &input.address) {
+                self.log_validation_error(context, "application/location/create", &error);
+                return Err(UsecaseError::Validation(error));
+            }
 
             match self
                 .locations
@@ -89,6 +93,7 @@ impl ManageLocation for LocationManagement {
                         kind: input.kind,
                         name: input.name,
                         description: input.description,
+                        address: input.address,
                         location_lat: input.location_lat,
                         location_lng: input.location_lng,
                         is_active: true,
@@ -137,6 +142,12 @@ impl ManageLocation for LocationManagement {
                 self.log_validation_error(context, "application/location/update", &error);
                 return Err(UsecaseError::Validation(error));
             }
+            if let Some(address) = &input.address
+                && let Err(error) = self.validator.address(context, address)
+            {
+                self.log_validation_error(context, "application/location/update", &error);
+                return Err(UsecaseError::Validation(error));
+            }
 
             match self
                 .locations
@@ -148,6 +159,7 @@ impl ManageLocation for LocationManagement {
                         kind: input.kind,
                         name: input.name,
                         description: input.description,
+                        address: input.address,
                         location_lat: input.location_lat,
                         location_lng: input.location_lng,
                         is_active: input.is_active,
@@ -194,6 +206,7 @@ impl ManageLocation for LocationManagement {
                         kind: None,
                         name: None,
                         description: None,
+                        address: None,
                         location_lat: None,
                         location_lng: None,
                         is_active: Some(false),

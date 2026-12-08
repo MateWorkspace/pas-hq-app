@@ -12,6 +12,8 @@ pub struct CreateLocationRequest {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    #[serde(default)]
+    pub address: String,
     pub location_lat: Option<f64>,
     pub location_lng: Option<f64>,
 }
@@ -27,6 +29,7 @@ impl CreateLocationRequest {
             kind,
             name: self.name,
             description: self.description,
+            address: self.address,
             location_lat: self.location_lat,
             location_lng: self.location_lng,
         })
@@ -39,6 +42,7 @@ pub struct UpdateLocationRequest {
     pub kind: Option<String>,
     pub name: Option<String>,
     pub description: Option<String>,
+    pub address: Option<String>,
     pub location_lat: Option<f64>,
     pub location_lng: Option<f64>,
     pub is_active: Option<bool>,
@@ -59,6 +63,7 @@ impl UpdateLocationRequest {
             kind,
             name: self.name,
             description: self.description,
+            address: self.address,
             location_lat: self.location_lat,
             location_lng: self.location_lng,
             is_active: self.is_active,
@@ -74,6 +79,7 @@ impl UpdateLocationRequest {
 pub struct ListLocationsQuery {
     pub kind: Option<String>,
     pub is_active: Option<bool>,
+    /// Matched against the name **and** the address.
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
     pub limit: u32,

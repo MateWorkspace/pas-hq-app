@@ -2,9 +2,9 @@ use sqlx::{Postgres, QueryBuilder};
 
 use crate::domain::contracts::repository::location::{CreateArgs, ListArgs, UpdateArgs};
 
-use super::super::shared::query::{push_name_contains, push_pagination};
+use super::super::shared::query::{push_name_contains_any, push_pagination};
 
-const COLUMNS: &str = "id, kind, name, description, location_lat, location_lng, is_active, created_at, updated_at, created_by, updated_by";
+const COLUMNS: &str = "id, kind, name, description, address, location_lat, location_lng, is_active, created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -14,13 +14,14 @@ fn select() -> QueryBuilder<Postgres> {
 
 pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new(
-        "INSERT INTO locations (kind, name, description, location_lat, location_lng, is_active, created_by) VALUES (",
+        "INSERT INTO locations (kind, name, description, address, location_lat, location_lng, is_active, created_by) VALUES (",
     );
     {
         let mut values = query.separated(", ");
         values.push_bind(input.kind.as_str());
         values.push_bind(input.name.clone());
         values.push_bind(input.description.clone());
+        values.push_bind(input.address.clone());
         values.push_bind(input.location_lat);
         values.push_bind(input.location_lng);
         values.push_bind(input.is_active);
@@ -54,8 +55,15 @@ fn push_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
     if let Some(value) = filter.is_active {
         query.push(" AND is_active = ").push_bind(value);
     }
+    /*
+     * One search box over the name and the address.
+     *
+     * `name_contains` is the list frame's query parameter and keeps its name, but a
+     * site is looked for by what is written on its door as often as by what it is
+     * called, and the address is the half that a delivery clerk knows.
+     */
     if let Some(value) = &filter.name_contains {
-        push_name_contains(query, "name", value);
+        push_name_contains_any(query, &["name", "address"], value);
     }
 }
 
@@ -77,6 +85,7 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
     if input.kind.is_none()
         && input.name.is_none()
         && input.description.is_none()
+        && input.address.is_none()
         && input.location_lat.is_none()
         && input.location_lng.is_none()
         && input.is_active.is_none()
@@ -96,6 +105,9 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         if let Some(value) = &input.description {
             sets.push("description = ")
                 .push_bind_unseparated(value.clone());
+        }
+        if let Some(value) = &input.address {
+            sets.push("address = ").push_bind_unseparated(value.clone());
         }
         if let Some(value) = input.location_lat {
             sets.push("location_lat = ").push_bind_unseparated(value);

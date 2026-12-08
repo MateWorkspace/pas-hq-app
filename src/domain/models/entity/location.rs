@@ -4,6 +4,10 @@ use chrono::{DateTime, Utc};
 
 /// A physical site that holds stock.
 ///
+/// The coordinates and the address are independent: a pin can be moved without
+/// touching what a delivery label says, and an address can be corrected without
+/// moving the pin.
+///
 /// Only `PartialEq` is derived: the coordinates are `f64`, which is not `Eq`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Location {
@@ -11,6 +15,8 @@ pub struct Location {
     pub kind: LocationKind,
     pub name: String,
     pub description: String,
+    /// Postal address as free text; independent of the coordinates.
+    pub address: String,
     pub location_lat: Option<f64>,
     pub location_lng: Option<f64>,
     pub is_active: bool,

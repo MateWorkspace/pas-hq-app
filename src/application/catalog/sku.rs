@@ -574,10 +574,12 @@ impl RegenerateProductSkus for SkuManagement {
                                             product_id,
                                             selection_key: key.clone(),
                                             // Numbered as the combinations are built, so a
-                                            // fresh design reads 01, 02, 03.
+                                            // fresh design reads 01, 02, 03. The seed is the
+                                            // highest suffix *in use*, so the first new one is
+                                            // one past it — an empty gallery starts at 01, not 00.
                                             code: format!(
                                                 "{prefix}-{:02}",
-                                                next_no + created.len() as u32
+                                                next_no + created.len() as u32 + 1
                                             ),
                                             barcode: None,
                                             variant_selection_ids: selection_ids.clone(),

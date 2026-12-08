@@ -1,5 +1,7 @@
 use std::{error::Error as StdError, fmt};
 
+use crate::domain::contracts::caching::ImageScope;
+
 use super::{
     ApiKeyError, PasswordError, RepositoryError, StorageError, TokenError, ValidatorError,
 };
@@ -25,6 +27,14 @@ pub enum UsecaseError {
     },
     /// A variant has no selectable values, so no combination can be built from it.
     VariantHasNoSelections,
+    /// A gallery is already full, so the upload is refused.
+    ///
+    /// Carries the limit so the sentence can name it; the scope decides whether it
+    /// is a product gallery or a SKU's.
+    ImageLimitReached {
+        scope: ImageScope,
+        limit: u64,
+    },
 }
 
 impl UsecaseError {
@@ -41,6 +51,7 @@ impl UsecaseError {
             Self::Database(_) => "DATABASE_FAILURE",
             Self::SkuDeletionRefused { .. } => "SKU_DELETION_REFUSED",
             Self::VariantHasNoSelections => "VARIANT_HAS_NO_SELECTIONS",
+            Self::ImageLimitReached { .. } => "IMAGE_LIMIT_REACHED",
         }
     }
 }
@@ -63,6 +74,11 @@ impl fmt::Display for UsecaseError {
             Self::VariantHasNoSelections => {
                 formatter.write_str("the variant has no selections, so no SKUs can be built")
             }
+            Self::ImageLimitReached { scope, limit } => write!(
+                formatter,
+                "a {} gallery holds at most {limit} pictures",
+                scope.label()
+            ),
         }
     }
 }
@@ -75,7 +91,9 @@ impl StdError for UsecaseError {
             Self::Password(error) => Some(error),
             Self::Token(error) => Some(error),
             Self::ApiKey(error) => Some(error),
-            Self::VariantHasNoSelections | Self::SkuDeletionRefused { .. } => None,
+            Self::VariantHasNoSelections
+            | Self::SkuDeletionRefused { .. }
+            | Self::ImageLimitReached { .. } => None,
             Self::Storage(error) => Some(error),
             Self::Database(error) => Some(error),
             Self::Forbidden | Self::Unauthorized => None,

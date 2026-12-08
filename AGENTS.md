@@ -635,6 +635,17 @@ part. Every response image carries a presigned `url`; a list row carries a
 gallery request per row. Reordering takes a full permutation of the gallery's ids
 and rejects a partial one with `PRODUCT_IMAGE_ORDER_INVALID`.
 
+**A gallery has a ceiling.** A product holds 12 pictures and a SKU holds 4
+(`MAX_PRODUCT_IMAGES`, `MAX_SKU_IMAGES`), checked in the upload usecase before
+storage is touched, so a refused upload never writes an object; the answer is
+`409 IMAGE_LIMIT_REACHED` naming the limit. The count comes through
+`ImageCountCache` — set on a miss, removed by every upload and delete — which is a
+convenience rather than a guarantee: a stale entry can read low and let one past
+the cap, because the limit is a usecase rule and not a database constraint. Only
+upload checks; reorder and delete stay available on a full gallery. The dashboard
+withholds its add control at the ceiling, but the 409 is the rule — a hidden button
+is courtesy, not enforcement.
+
 The router installs `DefaultBodyLimit::max(6 MiB)`. Multipart is **not** covered by
 axum's 2 MB extractor limit — it reads the body as a stream, so without the layer an
 upload of any size is buffered before a handler sees it, and the per-handler size

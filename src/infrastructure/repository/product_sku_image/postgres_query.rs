@@ -129,3 +129,10 @@ pub(super) fn list_ids(sku_id: i64) -> QueryBuilder<Postgres> {
     query.push_bind(sku_id);
     query
 }
+
+/// How many pictures a SKU has.
+pub(super) fn count_by_sku(sku_id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT COUNT(*) FROM product_sku_images WHERE sku_id = ");
+    query.push_bind(sku_id);
+    query
+}

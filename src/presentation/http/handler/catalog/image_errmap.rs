@@ -66,6 +66,18 @@ pub(crate) fn list_images_error(error: UsecaseError) -> ApiError {
 }
 
 pub(crate) fn upload_image_error(error: UsecaseError) -> ApiError {
+    // A full gallery is not a malformed request: the upload is valid, there is just
+    // no room, which is what 409 means.
+    if let UsecaseError::ImageLimitReached { scope, limit } = &error {
+        return ApiError::conflict(
+            "IMAGE_LIMIT_REACHED",
+            format!(
+                "A {} gallery holds at most {limit} pictures. Remove one before adding another.",
+                scope.label()
+            ),
+        );
+    }
+
     image_error(
         error,
         "IMAGE_UPLOAD_FAILED",

@@ -35,6 +35,14 @@ pub trait ProductSkuImageRepository: Send + Sync {
     ) -> RepositoryFuture<'a, Vec<ProductSkuImage>>;
 
     /// The thumbnail row of one SKU, which is position 0.
+    /// How many pictures this SKU has.
+    fn count_by_sku<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        sku_id: i64,
+    ) -> RepositoryFuture<'a, u64>;
+
     fn find_thumbnail<'a>(
         &'a self,
         context: &'a AppContext,

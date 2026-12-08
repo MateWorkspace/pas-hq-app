@@ -34,6 +34,17 @@ pub trait ProductImageRepository: Send + Sync {
         product_id: i64,
     ) -> RepositoryFuture<'a, Vec<ProductImage>>;
 
+    /// How many pictures this product has.
+    ///
+    /// A separate query rather than `list_by_product().len()`, because the upload
+    /// guard only needs the number and should not transfer every row to get it.
+    fn count_by_product<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        product_id: i64,
+    ) -> RepositoryFuture<'a, u64>;
+
     /// The cover row, which is position 0.
     fn find_cover<'a>(
         &'a self,

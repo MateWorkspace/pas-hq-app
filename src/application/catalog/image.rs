@@ -4,6 +4,7 @@ use crate::{
     application::shared::permissions::{PRODUCT_UPDATE, SKU_UPDATE},
     domain::{
         contracts::{
+            caching::{ImageCountCache, ImageScope},
             repository::{
                 product::ProductRepository,
                 product_image::{CreateImageArgs, ProductImageRepository},
@@ -36,6 +37,18 @@ use crate::{
 /// just above this one, so the declared limit is the one that actually decides.
 const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 
+/// How many pictures one product may hold.
+///
+/// A gallery is browsed, not dumped: past a dozen the cover is no longer findable
+/// and the page that lists them grows without telling anyone anything new.
+const MAX_PRODUCT_IMAGES: u64 = 12;
+
+/// How many pictures one SKU may hold.
+///
+/// A combination needs enough to show its colour or fit, and no more; the SKU list
+/// renders these as row thumbnails, where the third one is already invisible.
+const MAX_SKU_IMAGES: u64 = 4;
+
 /// The largest edge an image may have. Past this it is refused rather than resized:
 /// the browser is not producing these, so a 20000-pixel source is either a mistake or
 /// a decompression bomb.
@@ -48,6 +61,7 @@ const MAX_IMAGE_EDGE: u32 = 8_192;
 /// every storage call is what keeps a product's object under the product folder and a
 /// SKU's under its own.
 pub struct ImageManagement {
+    image_count_cache: Arc<dyn ImageCountCache>,
     products: Arc<dyn ProductRepository>,
     product_images: Arc<dyn ProductImageRepository>,
     skus: Arc<dyn ProductSkuRepository>,
@@ -61,6 +75,7 @@ pub struct ImageManagement {
 impl ImageManagement {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
+        image_count_cache: Arc<dyn ImageCountCache>,
         products: Arc<dyn ProductRepository>,
         product_images: Arc<dyn ProductImageRepository>,
         skus: Arc<dyn ProductSkuRepository>,
@@ -71,6 +86,7 @@ impl ImageManagement {
         logger: Arc<dyn Logger>,
     ) -> Self {
         Self {
+            image_count_cache,
             products,
             product_images,
             skus,
@@ -80,6 +96,77 @@ impl ImageManagement {
             validator,
             logger,
         }
+    }
+
+    /// The current picture count for a gallery, through the cache.
+    ///
+    /// A miss reads the repository and caches what it found. Any cache failure is
+    /// swallowed by the adapter and simply reads as a miss, so the count is always
+    /// answerable — which matters because it gates a write.
+    async fn image_count(
+        &self,
+        context: &AppContext,
+        scope: ImageScope,
+        owner_id: i64,
+    ) -> Result<u64, UsecaseError> {
+        if let Some(count) = self.image_count_cache.get(context, scope, owner_id).await {
+            return Ok(count);
+        }
+
+        let tag = "application/catalog/image/count";
+        let count = match scope {
+            ImageScope::Product => self
+                .product_images
+                .count_by_product(context, None, owner_id)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?,
+            ImageScope::Sku => self
+                .sku_images
+                .count_by_sku(context, None, owner_id)
+                .await
+                .map_err(|error| {
+                    self.log_repository_error(context, tag, &error);
+                    UsecaseError::Repository(error)
+                })?,
+        };
+
+        self.image_count_cache
+            .set(context, scope, owner_id, count)
+            .await;
+        Ok(count)
+    }
+
+    /// Refuse an upload that would take a gallery past its limit.
+    ///
+    /// Checked before storage is touched, so a refused upload never writes an
+    /// object that would then have to be cleaned up.
+    async fn ensure_room(
+        &self,
+        context: &AppContext,
+        scope: ImageScope,
+        owner_id: i64,
+        limit: u64,
+    ) -> Result<(), UsecaseError> {
+        let count = self.image_count(context, scope, owner_id).await?;
+        if count >= limit {
+            let meta = Meta::from([
+                ("scope".into(), scope.as_str().into()),
+                ("owner_id".into(), owner_id.into()),
+                ("count".into(), count.into()),
+                ("limit".into(), limit.into()),
+            ]);
+            self.logger.warn(
+                context,
+                "application/catalog/image/limit",
+                "refused an upload that would exceed the gallery limit",
+                Some(&meta),
+            );
+            return Err(UsecaseError::ImageLimitReached { scope, limit });
+        }
+        Ok(())
     }
 
     fn log_repository_error(&self, context: &AppContext, tag: &str, error: &RepositoryError) {
@@ -234,6 +321,8 @@ impl ManageProductImage for ImageManagement {
 
             let tag = "application/catalog/image/product/upload";
             self.validate_alt_text(context, tag, &input.alt_text)?;
+            self.ensure_room(context, ImageScope::Product, product_id, MAX_PRODUCT_IMAGES)
+                .await?;
             let extension = Self::validated_extension(&input)?;
             let content_type = match extension {
                 "png" => "image/png",
@@ -458,6 +547,10 @@ impl ManageProductImage for ImageManagement {
             ]);
             self.logger
                 .warn(context, tag, "product image removed", Some(&meta));
+            // One fewer picture, so a cached count would refuse the next upload.
+            self.image_count_cache
+                .remove(context, ImageScope::Product, product_id)
+                .await;
             Ok(())
         })
     }
@@ -550,6 +643,8 @@ impl ManageSkuImage for ImageManagement {
 
             let tag = "application/catalog/image/sku/upload";
             self.validate_alt_text(context, tag, &input.alt_text)?;
+            self.ensure_room(context, ImageScope::Sku, sku_id, MAX_SKU_IMAGES)
+                .await?;
             let extension = Self::validated_extension(&input)?;
             let content_type = match extension {
                 "png" => "image/png",
@@ -604,6 +699,10 @@ impl ManageSkuImage for ImageManagement {
                     ]);
                     self.logger
                         .info(context, tag, "SKU image stored", Some(&meta));
+                    // The gallery's size changed, so its cached count is stale.
+                    self.image_count_cache
+                        .remove(context, ImageScope::Sku, sku_id)
+                        .await;
                     let url = self
                         .url_of(context, tag, ObjectScope::ProductImage, &object_key)
                         .await;
@@ -768,6 +867,9 @@ impl ManageSkuImage for ImageManagement {
             ]);
             self.logger
                 .warn(context, tag, "SKU image removed", Some(&meta));
+            self.image_count_cache
+                .remove(context, ImageScope::Sku, sku_id)
+                .await;
             Ok(())
         })
     }

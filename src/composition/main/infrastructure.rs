@@ -5,7 +5,7 @@ use sqlx::PgPool;
 use crate::{
     domain::{
         contracts::{
-            caching::ApiKeyClaimsCache,
+            caching::{ApiKeyClaimsCache, ImageCountCache},
             repository::{
                 ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
                 PermissionRepository, PriceRepository, ProductImageRepository, ProductRepository,
@@ -22,7 +22,7 @@ use crate::{
         models::AppEnv,
     },
     infrastructure::{
-        caching::CachedApiKeyClaims,
+        caching::{CachedApiKeyClaims, CachedImageCount},
         repository::{
             CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
             PostgresLocation, PostgresPermission, PostgresPrice, PostgresProduct,
@@ -45,6 +45,7 @@ pub struct Infrastructure {
     pub pool: PgPool,
     pub permission_guard_cache: Arc<dyn RolePermissionRepository>,
     pub api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+    pub image_count_cache: Arc<dyn ImageCountCache>,
 
     pub roles: Arc<dyn RoleRepository>,
     pub permissions: Arc<dyn PermissionRepository>,
@@ -95,6 +96,10 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         cache.clone(),
     ));
 
+    // The same backend as the other caches, at the individual TTL: a count is one
+    // value per gallery, not a list.
+    let image_count_cache: Arc<dyn ImageCountCache> =
+        Arc::new(CachedImageCount::new(cache.clone(), logger.clone()));
     let api_key_cache: Arc<dyn ApiKeyClaimsCache> = Arc::new(CachedApiKeyClaims::new(
         cache,
         logger.clone(),
@@ -136,6 +141,7 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         pool,
         permission_guard_cache: role_permissions,
         api_key_cache,
+        image_count_cache,
         roles,
         permissions,
         users,

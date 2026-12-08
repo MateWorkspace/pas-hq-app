@@ -19,6 +19,7 @@ use crate::{
 use super::{
     super::shared::{
         error::{OperationError, finish},
+        query::count_total,
         scan,
     },
     postgres_query as query,
@@ -120,6 +121,34 @@ impl ProductImageRepository for PostgresProductImage {
                 self.logger.as_ref(),
                 context,
                 "repository/product_image/list_by_product",
+                result,
+                || RepositoryError::ProductImageNotFound,
+            )
+        })
+    }
+
+    fn count_by_product<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        product_id: i64,
+    ) -> RepositoryFuture<'a, u64> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<u64, OperationError> = async {
+                let mut counting = query::count_by_product(product_id);
+                let row = executor.fetch_one(counting.build()).await?;
+                Ok(count_total(&row)?)
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/product_image/count",
                 result,
                 || RepositoryError::ProductImageNotFound,
             )

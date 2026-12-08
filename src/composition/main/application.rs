@@ -211,6 +211,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     let regenerate_product_skus: Arc<dyn RegenerateProductSkus> = skus;
 
     let images = Arc::new(ImageManagement::new(
+        infrastructure.image_count_cache.clone(),
         infrastructure.products.clone(),
         infrastructure.product_images.clone(),
         infrastructure.skus.clone(),

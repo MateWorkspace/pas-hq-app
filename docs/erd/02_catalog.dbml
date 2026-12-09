@@ -5,8 +5,10 @@ selections, and concrete SKUs live in child tables.
 
 code is the operational identifier: what a label prints, what an import matches.
 It is required and unique across the catalog, because a product without one cannot
-be labelled. The printed barcode is not a product field: it belongs to the thing on
-the shelf, which is the SKU.
+be labelled. currency is the unit every price of the product uses; it is locked once
+the product has a price, because a price row carries no currency of its own. The
+printed barcode is not a product field: it belongs to the thing on the shelf, which
+is the SKU.
 '''
 
     id           BIGINT      [pk, increment]
@@ -15,6 +17,7 @@ the shelf, which is the SKU.
     manufacturer TEXT        [not null]
     description  TEXT        [not null, default: '']
     code         TEXT        [not null, note: 'Internal item code for operations. Required and unique across the catalog.']
+    currency     TEXT        [not null, default: 'IDR', note: 'ISO 4217 code every price of this product uses. Locked once the product has prices.']
     created_at   timestamptz [not null, default: `NOW()`]
     updated_at   timestamptz
     created_by   BIGINT
@@ -145,31 +148,30 @@ the application enforces that rule.
 
 Table prices [headercolor: #CA8A04] {
     Note: '''
-The price of a SKU in one currency. A NULL location_id is the global price; a set
-location_id overrides it for that site. Lookups always fall back to the global row,
-so a missing outlet-specific row is not an error.
+The price of a SKU. A NULL location_id is the global price; a set location_id
+overrides it for that site. Lookups always fall back to the global row, so a missing
+outlet-specific row is not an error. The currency is the product's, not the row's: a
+product is sold in one currency, and the pricing screen reads it from products.
 
 Deleting a location cascades its overrides, so the affected SKUs fall back to global
 pricing. amount is exact decimal. Two partial unique indexes keep the scopes separate:
-global rows are unique per (sku_id, currency) and outlet rows per
-(sku_id, currency, location_id). A plain unique index would allow duplicate global
-rows because NULL is distinct from NULL. There is no price history; a price is
-overwritten in place.
+global rows are unique per sku_id and outlet rows per (sku_id, location_id). A plain
+unique index would allow duplicate global rows because NULL is distinct from NULL.
+There is no price history; a price is overwritten in place.
 '''
 
     id          BIGINT      [pk, increment]
     sku_id      BIGINT      [not null]
     location_id BIGINT      [note: 'NULL is the global price; otherwise overrides it for that location.']
-    currency    TEXT        [not null, note: 'ISO 4217 code, e.g. IDR.']
-    amount      NUMERIC     [not null, note: 'Exact decimal amount.']
+    amount      NUMERIC     [not null, note: 'Exact decimal amount, in the product''s currency.']
     created_at  timestamptz [not null, default: `NOW()`]
     updated_at  timestamptz
     created_by  BIGINT
     updated_by  BIGINT
 
     Indexes {
-        (sku_id, currency) [unique, name: 'uq_prices_global', note: 'Partial unique index: WHERE location_id IS NULL']
-        (sku_id, currency, location_id) [unique, name: 'uq_prices_location', note: 'Partial unique index: WHERE location_id IS NOT NULL']
+        (sku_id) [unique, name: 'uq_prices_global', note: 'Partial unique index: WHERE location_id IS NULL']
+        (sku_id, location_id) [unique, name: 'uq_prices_location', note: 'Partial unique index: WHERE location_id IS NOT NULL']
     }
 }
 

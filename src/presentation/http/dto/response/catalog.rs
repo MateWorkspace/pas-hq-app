@@ -15,6 +15,9 @@ pub struct ProductResponse {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
+    pub currency: String,
+    /// Whether any price exists for this product, which locks its currency.
+    pub has_prices: bool,
     /// Presigned URL of the position-0 image, or `None` when there is no cover.
     /// Only the list and the detail read it; it is filled by the handler.
     pub cover_url: Option<String>,
@@ -64,7 +67,6 @@ pub struct PriceResponse {
     pub id: i64,
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
     /// Exact decimal rendered as text.
     pub amount: String,
     pub audit: AuditResponse,
@@ -93,6 +95,8 @@ pub(crate) fn product(value: Product) -> ProductResponse {
         manufacturer: value.manufacturer,
         description: value.description,
         code: value.code,
+        currency: value.currency,
+        has_prices: value.has_prices,
         cover_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }
@@ -135,7 +139,6 @@ pub(crate) fn price(value: Price) -> PriceResponse {
         id: value.id,
         sku_id: value.sku_id,
         location_id: value.location_id,
-        currency: value.currency,
         amount: value.amount.to_string(),
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }

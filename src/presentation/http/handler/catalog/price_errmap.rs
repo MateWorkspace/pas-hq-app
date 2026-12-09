@@ -16,7 +16,7 @@ pub(crate) fn set_price_error(error: UsecaseError) -> ApiError {
         ),
         UsecaseError::Repository(RepositoryError::PriceConflict) => ApiError::conflict(
             "PRICE_CONFLICT",
-            "A price for this SKU, currency, and location already exists but could not be replaced.",
+            "A price for this SKU and location already exists but could not be replaced.",
         ),
         UsecaseError::Repository(_) => ApiError::internal(
             "PRICE_SET_FAILED",
@@ -37,7 +37,7 @@ pub(crate) fn remove_price_error(error: UsecaseError) -> ApiError {
         ),
         UsecaseError::Repository(RepositoryError::PriceNotFound) => ApiError::not_found(
             "PRICE_NOT_FOUND",
-            "There is no price to remove for this SKU, currency, and location.",
+            "There is no price to remove for this SKU and location.",
         ),
         UsecaseError::Repository(_) => ApiError::internal(
             "PRICE_REMOVE_FAILED",

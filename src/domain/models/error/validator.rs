@@ -55,6 +55,8 @@ pub enum ValidatorError {
     ProductDescriptionTooLong,
     ProductCodeInvalid,
     ProductCodeRequired,
+    ProductCurrencyInvalid,
+    ProductCurrencyLocked,
     ProductBarcodeInvalid,
     ImageAltTextTooLong,
 }
@@ -104,6 +106,8 @@ impl ValidatorError {
             Self::ProductDescriptionTooLong => "PRODUCT_DESCRIPTION_TOO_LONG",
             Self::ProductCodeInvalid => "PRODUCT_CODE_INVALID",
             Self::ProductCodeRequired => "PRODUCT_CODE_REQUIRED",
+            Self::ProductCurrencyInvalid => "PRODUCT_CURRENCY_INVALID",
+            Self::ProductCurrencyLocked => "PRODUCT_CURRENCY_LOCKED",
             Self::ProductBarcodeInvalid => "PRODUCT_BARCODE_INVALID",
             Self::ImageAltTextTooLong => "IMAGE_ALT_TEXT_TOO_LONG",
         }
@@ -155,6 +159,8 @@ impl fmt::Display for ValidatorError {
             Self::ProductDescriptionTooLong => "product description is too long",
             Self::ProductCodeInvalid => "product code is invalid",
             Self::ProductCodeRequired => "product code is required",
+            Self::ProductCurrencyInvalid => "product currency is invalid",
+            Self::ProductCurrencyLocked => "product currency cannot change while it has prices",
             Self::ProductBarcodeInvalid => "product barcode is invalid",
             Self::ImageAltTextTooLong => "image alt text is too long",
         })

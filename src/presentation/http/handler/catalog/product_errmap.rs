@@ -29,6 +29,10 @@ pub(crate) fn create_product_error(error: UsecaseError) -> ApiError {
         UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
             ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
         }
+        UsecaseError::Validation(ValidatorError::ProductCurrencyInvalid) => ApiError::bad_request(
+            "PRODUCT_CURRENCY_INVALID",
+            "a three-letter code, such as IDR",
+        ),
         UsecaseError::Repository(RepositoryError::ProductBrandModelManufacturerConflict) => {
             ApiError::conflict(
                 "PRODUCT_ALREADY_EXISTS",
@@ -82,6 +86,14 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
         UsecaseError::Validation(ValidatorError::ProductBarcodeInvalid) => {
             ApiError::bad_request("PRODUCT_BARCODE_INVALID", "8 to 14 digits")
         }
+        UsecaseError::Validation(ValidatorError::ProductCurrencyInvalid) => ApiError::bad_request(
+            "PRODUCT_CURRENCY_INVALID",
+            "a three-letter code, such as IDR",
+        ),
+        UsecaseError::Validation(ValidatorError::ProductCurrencyLocked) => ApiError::bad_request(
+            "PRODUCT_CURRENCY_LOCKED",
+            "The currency cannot change while the product has prices.",
+        ),
         UsecaseError::Repository(RepositoryError::ProductNotFound) => ApiError::not_found(
             "PRODUCT_NOT_FOUND",
             "The product you tried to update does not exist.",

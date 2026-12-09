@@ -14,6 +14,14 @@ pub struct Product {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
+    /// The ISO 4217 code every price of this product uses.
+    pub currency: String,
+    /// Whether any price exists for a SKU of this product, at any site.
+    ///
+    /// Not a column: the repository derives it from `prices` because currency may
+    /// only change while the product is unpriced. Carried here so a caller can make
+    /// that decision from the product it already has instead of asking again.
+    pub has_prices: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
     pub created_by: Option<i64>,

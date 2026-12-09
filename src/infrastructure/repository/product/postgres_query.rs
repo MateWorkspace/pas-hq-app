@@ -4,7 +4,14 @@ use crate::domain::contracts::repository::product::{CreateArgs, ListArgs, Update
 
 use super::super::shared::query::{push_name_contains, push_name_contains_any, push_pagination};
 
-const COLUMNS: &str = "id, brand, model, manufacturer, description, code, created_at, updated_at, created_by, updated_by";
+/// The product's own columns, plus whether any price names one of its SKUs.
+///
+/// The flag rides along with every read so the edit form can show the currency as
+/// locked without a second request. It is a correlated `EXISTS`, which is cheap for
+/// one row and a page of rows because `product_skus.product_id` is indexed.
+const COLUMNS: &str = "id, brand, model, manufacturer, description, code, currency, \
+    EXISTS (SELECT 1 FROM prices p JOIN product_skus s ON s.id = p.sku_id WHERE s.product_id = products.id) AS has_prices, \
+    created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -14,7 +21,7 @@ fn select() -> QueryBuilder<Postgres> {
 
 pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new(
-        "INSERT INTO products (brand, model, manufacturer, description, code, created_by) VALUES (",
+        "INSERT INTO products (brand, model, manufacturer, description, code, currency, created_by) VALUES (",
     );
     {
         let mut values = query.separated(", ");
@@ -23,6 +30,7 @@ pub(super) fn create(input: &CreateArgs) -> QueryBuilder<Postgres> {
         values.push_bind(input.manufacturer.clone());
         values.push_bind(input.description.clone());
         values.push_bind(input.code.clone());
+        values.push_bind(input.currency.clone());
         values.push_bind(input.created_by);
     }
     query.push(") RETURNING ").push(COLUMNS);
@@ -71,6 +79,7 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         && input.model.is_none()
         && input.manufacturer.is_none()
         && input.description.is_none()
+        && input.currency.is_none()
         && !input.set_code
     {
         return find_by_id(id);
@@ -91,6 +100,10 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         }
         if let Some(value) = &input.description {
             sets.push("description = ")
+                .push_bind_unseparated(value.clone());
+        }
+        if let Some(value) = &input.currency {
+            sets.push("currency = ")
                 .push_bind_unseparated(value.clone());
         }
         // `set_*` separates "leave it" from "write NULL": an optional column has

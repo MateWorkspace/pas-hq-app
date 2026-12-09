@@ -7,7 +7,6 @@ use crate::domain::usecases::catalog::price::{EffectivePriceRequest, PriceKey, S
 pub struct SetPriceRequest {
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
     /// Exact decimal as text so no precision is lost in transit.
     pub amount: String,
 }
@@ -22,7 +21,6 @@ impl SetPriceRequest {
         Ok(SetPrice {
             sku_id: self.sku_id,
             location_id: self.location_id,
-            currency: self.currency,
             amount,
         })
     }
@@ -33,7 +31,6 @@ impl SetPriceRequest {
 pub struct RemovePriceQuery {
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
 }
 
 impl RemovePriceQuery {
@@ -41,7 +38,6 @@ impl RemovePriceQuery {
         PriceKey {
             sku_id: self.sku_id,
             location_id: self.location_id,
-            currency: self.currency,
         }
     }
 }
@@ -51,7 +47,6 @@ impl RemovePriceQuery {
 pub struct EffectivePriceQuery {
     pub sku_id: i64,
     pub location_id: i64,
-    pub currency: String,
 }
 
 impl EffectivePriceQuery {
@@ -59,7 +54,6 @@ impl EffectivePriceQuery {
         EffectivePriceRequest {
             sku_id: self.sku_id,
             location_id: self.location_id,
-            currency: self.currency,
         }
     }
 }

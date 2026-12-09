@@ -39,7 +39,6 @@ pub trait ManagePrice: Send + Sync {
 pub struct SetPrice {
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
     pub amount: bigdecimal::BigDecimal,
 }
 
@@ -47,12 +46,10 @@ pub struct SetPrice {
 pub struct PriceKey {
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EffectivePriceRequest {
     pub sku_id: i64,
     pub location_id: i64,
-    pub currency: String,
 }

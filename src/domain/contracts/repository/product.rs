@@ -57,6 +57,8 @@ pub struct CreateArgs {
     pub manufacturer: String,
     pub description: String,
     pub code: Option<String>,
+    /// Uppercase ISO 4217 code, already validated by the application.
+    pub currency: String,
     pub created_by: Option<i64>,
 }
 
@@ -73,6 +75,9 @@ pub struct UpdateArgs {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
+    /// `None` leaves the currency alone; a value is uppercased and validated by the
+    /// application, which also refuses a change once the product has prices.
+    pub currency: Option<String>,
     pub updated_by: Option<i64>,
 }
 

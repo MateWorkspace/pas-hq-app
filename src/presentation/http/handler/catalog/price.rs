@@ -118,7 +118,7 @@ async fn effective_price(
         ),
         None => Err(ApiError::not_found(
             "PRICE_NOT_SET",
-            "No price is set for this SKU in this currency, at this location or globally.",
+            "No price is set for this SKU at this location or globally.",
         )),
     }
 }

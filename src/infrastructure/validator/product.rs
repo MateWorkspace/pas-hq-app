@@ -8,7 +8,7 @@ use crate::domain::{
 };
 
 use super::shared::{
-    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN,
+    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN, CURRENCY_PATTERN,
     PRODUCT_DESCRIPTION_MAX_CHARS, reject,
 };
 
@@ -17,6 +17,7 @@ pub struct RegexProductValidator {
     logger: Arc<dyn Logger>,
     code_pattern: Regex,
     barcode_pattern: Regex,
+    currency_pattern: Regex,
 }
 
 impl RegexProductValidator {
@@ -25,6 +26,7 @@ impl RegexProductValidator {
             logger,
             code_pattern: Regex::new(CODE_PATTERN).expect("code pattern is valid"),
             barcode_pattern: Regex::new(BARCODE_PATTERN).expect("barcode pattern is valid"),
+            currency_pattern: Regex::new(CURRENCY_PATTERN).expect("currency pattern is valid"),
         }
     }
 
@@ -93,6 +95,19 @@ impl ProductValidator for RegexProductValidator {
                 context,
                 "validator/product/code",
                 ValidatorError::ProductCodeInvalid,
+            )
+        } else {
+            Ok(())
+        }
+    }
+
+    fn currency(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError> {
+        if !self.currency_pattern.is_match(value) {
+            reject(
+                self.logger.as_ref(),
+                context,
+                "validator/product/currency",
+                ValidatorError::ProductCurrencyInvalid,
             )
         } else {
             Ok(())

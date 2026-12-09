@@ -24,9 +24,10 @@ What the service does today:
   selection per variant. SKUs are _generated_, never authored: a product's SKU
   set is reconciled against its variant design by an explicit regeneration
   operation.
-- **Pricing.** One price row per SKU and currency, optionally scoped to a
-  location. A `NULL` location is the global price; lookups fall back from the
-  outlet override to the global row.
+- **Pricing.** One price row per SKU, optionally scoped to a location. A `NULL`
+  location is the global price; lookups fall back from the outlet override to the
+  global row. The currency belongs to the product, so every price of a product is
+  in the same currency.
 - **Inventory.** Current stock per site and SKU, plus an append-only movement
   ledger that records transfers, sales, adjustments, and write-offs. Movements
   survive the deletion of the SKU or location they refer to.
@@ -78,14 +79,14 @@ Seventeen tables, in dependency order:
 | `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`. `address` is free text, independent of the coordinates.                           |
-| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown.    |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown; `currency` is the ISO 4217 code every price uses. |
 | `product_images`             | Global pictures of a product, ordered by `position`; position 0 is the cover.                                                              |
 | `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
 | `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
 | `product_skus`               | The sellable unit. `selection_key` is its deterministic identity.                                                                          |
 | `product_sku_images`         | Pictures of one SKU, ordered the same way; position 0 is the row thumbnail.                                                                |
 | `product_sku_selections`     | Binds one selection to one SKU. A SKU carries exactly one selection per variant; the application enforces that.                            |
-| `prices`                     | `amount` is exact `NUMERIC`. Two partial unique indexes implement scoping.                                                                 |
+| `prices`                     | `amount` is exact `NUMERIC` in the product's currency. Two partial unique indexes implement scoping.                                       |
 | `inventories`                | Running balance per `(location_id, sku_id)`, unique.                                                                                       |
 | `stock_movements`            | Append-only ledger. `quantity` is a positive magnitude; direction comes from which location is set.                                        |
 
@@ -94,11 +95,17 @@ Seventeen tables, in dependency order:
 - **One default role.** `uq_roles_is_default` is a partial unique index on
   `is_default` `WHERE is_default = TRUE`.
 - **Price scoping.** `NULL location_id` is the global price. Two partial unique
-  indexes keep the scopes apart — `(sku_id, currency)` where the location is
-  null, and `(sku_id, currency, location_id)` where it is not. A plain unique
-  index would allow unlimited duplicate global rows because `NULL` is distinct
-  from `NULL`. Reads resolve the outlet override first, then the global row
-  (`ORDER BY location_id NULLS LAST`).
+  indexes keep the scopes apart — `sku_id` where the location is null, and
+  `(sku_id, location_id)` where it is not. A plain unique index would allow
+  unlimited duplicate global rows because `NULL` is distinct from `NULL`. Reads
+  resolve the outlet override first, then the global row (`ORDER BY location_id
+  NULLS LAST`).
+- **A product's currency is fixed once it has prices.** `products.currency` is a
+  three-letter ISO 4217 code, uppercase, checked by `ck_products_currency`. A price
+  row carries no currency of its own, so changing the product's code after a price
+  exists would reinterpret the amount rather than convert it; the update usecase
+  refuses (`PRODUCT_CURRENCY_LOCKED`) and the edit form shows the field read-only.
+  A product with no prices may still change currency.
 - **SKU identity.** `selection_key` is the sorted selection identifiers joined
   with `-` (empty for a product with no variants), unique per product. Because
   it is deterministic, a regeneration is a _diff_: unchanged keys keep their

@@ -59,7 +59,6 @@ impl ManagePrice for PriceManagement {
                     SetArgs {
                         sku_id: input.sku_id,
                         location_id: input.location_id,
-                        currency: input.currency,
                         amount: input.amount,
                         updated_by: context.actor_id(),
                     },
@@ -99,13 +98,7 @@ impl ManagePrice for PriceManagement {
 
             match self
                 .prices
-                .remove(
-                    context,
-                    None,
-                    input.sku_id,
-                    input.location_id,
-                    &input.currency,
-                )
+                .remove(context, None, input.sku_id, input.location_id)
                 .await
             {
                 Ok(()) => {
@@ -160,13 +153,7 @@ impl ManagePrice for PriceManagement {
                 .await?;
 
             self.prices
-                .find_effective(
-                    context,
-                    None,
-                    input.sku_id,
-                    input.location_id,
-                    &input.currency,
-                )
+                .find_effective(context, None, input.sku_id, input.location_id)
                 .await
                 .map_err(|error| {
                     self.log_repository_error(

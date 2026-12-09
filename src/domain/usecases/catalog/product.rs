@@ -39,6 +39,8 @@ pub struct CreateProduct {
     pub description: String,
     /// Internal item code. An empty string is stored as absent.
     pub code: Option<String>,
+    /// ISO 4217 code every price of this product will use.
+    pub currency: String,
 }
 
 /// A partial edit. `Option<String>` leaves a field alone; the `set_*` flag says the
@@ -52,6 +54,8 @@ pub struct UpdateProduct {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
+    /// `None` leaves the currency alone. Changing it needs an unpriced product.
+    pub currency: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

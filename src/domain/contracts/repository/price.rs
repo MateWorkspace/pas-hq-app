@@ -27,7 +27,6 @@ pub trait PriceRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: Option<i64>,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, Option<Price>>;
 
     /// Return the outlet override when present, otherwise the global price.
@@ -37,7 +36,6 @@ pub trait PriceRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: i64,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, Option<Price>>;
 
     fn list_by_sku<'a>(
@@ -53,7 +51,6 @@ pub trait PriceRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: Option<i64>,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, ()>;
 }
 
@@ -61,7 +58,6 @@ pub trait PriceRepository: Send + Sync {
 pub struct SetArgs {
     pub sku_id: i64,
     pub location_id: Option<i64>,
-    pub currency: String,
     pub amount: BigDecimal,
     pub updated_by: Option<i64>,
 }

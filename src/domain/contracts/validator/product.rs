@@ -18,6 +18,9 @@ pub trait ProductValidator: Send + Sync {
     /// The internal item code: printable, no spaces, bounded length.
     fn code(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError>;
 
+    /// The ISO 4217 code every price of this product uses.
+    fn currency(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError>;
+
     /// The printed barcode: digits only, 8 to 14 of them (EAN-8 through GTIN-14).
     fn barcode(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError>;
 

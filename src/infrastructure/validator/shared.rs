@@ -37,6 +37,8 @@ pub(crate) const CODE_PATTERN: &str = r"\A[A-Za-z0-9._/+-]{1,64}\z";
 pub(crate) const CODE_MAX_CHARS: usize = 64;
 /// A printed barcode: EAN-8 through GTIN-14 are all digits.
 pub(crate) const BARCODE_PATTERN: &str = r"\A[0-9]{8,14}\z";
+/// A currency code: three uppercase letters, the shape ISO 4217 uses.
+pub(crate) const CURRENCY_PATTERN: &str = r"\A[A-Z]{3}\z";
 pub(crate) const ALT_TEXT_MAX_CHARS: usize = 200;
 
 pub(crate) fn has_uppercase(value: &str) -> bool {

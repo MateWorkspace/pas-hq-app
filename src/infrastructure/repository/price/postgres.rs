@@ -70,7 +70,6 @@ impl PriceRepository for PostgresPrice {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: Option<i64>,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, Option<Price>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
@@ -79,7 +78,7 @@ impl PriceRepository for PostgresPrice {
                 None => &mut pool_executor,
             };
             let result: Result<Option<Price>, OperationError> = async {
-                let mut query = query::find(sku_id, location_id, currency);
+                let mut query = query::find(sku_id, location_id);
                 match executor.fetch_optional(query.build()).await? {
                     Some(row) => Ok(Some(scan::price::decode(&row)?)),
                     None => Ok(None),
@@ -102,7 +101,6 @@ impl PriceRepository for PostgresPrice {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: i64,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, Option<Price>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
@@ -111,7 +109,7 @@ impl PriceRepository for PostgresPrice {
                 None => &mut pool_executor,
             };
             let result: Result<Option<Price>, OperationError> = async {
-                let mut query = query::find_effective(sku_id, location_id, currency);
+                let mut query = query::find_effective(sku_id, location_id);
                 match executor.fetch_optional(query.build()).await? {
                     Some(row) => Ok(Some(scan::price::decode(&row)?)),
                     None => Ok(None),
@@ -166,7 +164,6 @@ impl PriceRepository for PostgresPrice {
         executor: Option<&'a mut dyn DbExecutor>,
         sku_id: i64,
         location_id: Option<i64>,
-        currency: &'a str,
     ) -> RepositoryFuture<'a, ()> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
@@ -175,7 +172,7 @@ impl PriceRepository for PostgresPrice {
                 None => &mut pool_executor,
             };
             let result: Result<(), OperationError> = async {
-                let mut query = query::remove(sku_id, location_id, currency);
+                let mut query = query::remove(sku_id, location_id);
                 require_affected(
                     executor.execute(query.build()).await?.rows_affected(),
                     || RepositoryError::PriceNotFound,

@@ -12,8 +12,9 @@ outside this design.
 products and their variant dimensions describe a catalog; a product_sku is the
 concrete sellable combination of variant selections, priced through prices and
 stocked through inventories. locations are the physical sites (outlets and
-warehouses) that hold stock. Table definitions live in the numbered files below;
-this file maps relationships only.
+warehouses) that hold stock, each with a coordinate pair and a postal address that
+are edited independently. Table definitions live in the numbered files below; this
+file maps relationships only.
 '''
 }
 

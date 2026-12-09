@@ -77,8 +77,8 @@ Seventeen tables, in dependency order:
 | `role_permission`            | The only source of effective authorization. Unique per `(role_id, permission_id)`.                                                         |
 | `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
-| `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`.                                                                                   |
-| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown.      |
+| `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`. `address` is free text, independent of the coordinates.                           |
+| `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown.    |
 | `product_images`             | Global pictures of a product, ordered by `position`; position 0 is the cover.                                                              |
 | `product_variants`           | Variant dimensions of a product; unique per `(product_id, name)`.                                                                          |
 | `product_variant_selections` | Selectable values of a dimension; unique per `(product_variant_id, name)`.                                                                 |
@@ -606,6 +606,16 @@ POST   /locations/{id}/deactivate
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
 
+**A site's address and its coordinates are independent.** `locations.address` is one
+free-text column, not street/city/province parts: the formats of the region this ships
+in do not decompose cleanly, nothing reads the parts, and the only consumer is a
+delivery label. It is capped at `ADDRESS_MAX_CHARS` (300), a label's length rather
+than a description's. Geocoding a place from the dashboard's search fills both the
+address and the pin, and either is then editable on its own — a pin can be moved
+without touching the label, and the label corrected without moving the pin. The
+list's search matches the name **and** the address, so both columns carry a trigram
+index (`pg_trgm`); without it, `ILIKE '%term%'` on the address reads every row.
+
 **A product description is Markdown prose, and long.** `products.description` holds
 Markdown written on the product's own page, rendered by the dashboard after
 sanitising. It is not a field on the create or edit dialog, so a new product starts
@@ -782,17 +792,17 @@ list.
 Avatar storage, all optional. `PASHQ_S3_URI` decides whether avatars are
 enabled; the rest are required once it is set.
 
-| Variable                     | Default     | Notes                                                       |
-| ---------------------------- | ----------- | ----------------------------------------------------------- |
-| `PASHQ_S3_URI`            | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
-| `PASHQ_S3_BASE_URL_REPLACE`       | —           | public base for signed URLs; its path is the gateway prefix |
-| `PASHQ_S3_ACCESS_KEY`     | —           | required when the uri is set                                |
-| `PASHQ_S3_SECRET_KEY`     | —           | required when the uri is set                                |
-| `PASHQ_S3_BUCKET`         | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
-| `PASHQ_S3_REGION`         | `us-east-1` |                                                             |
-| `PASHQ_S3_AVATAR_PREFIX`  | `avatars`   | folder inside the bucket                                    |
-| `PASHQ_S3_PRODUCT_PREFIX` | `products`  | folder for product and SKU image objects                    |
-| `PASHQ_S3_PRESIGN_TTL_MS` | `3600000`   | how long a signed URL stays valid                           |
+| Variable                    | Default     | Notes                                                       |
+| --------------------------- | ----------- | ----------------------------------------------------------- |
+| `PASHQ_S3_URI`              | —           | private endpoint, `scheme://host[:port]`, reads and writes  |
+| `PASHQ_S3_BASE_URL_REPLACE` | —           | public base for signed URLs; its path is the gateway prefix |
+| `PASHQ_S3_ACCESS_KEY`       | —           | required when the uri is set                                |
+| `PASHQ_S3_SECRET_KEY`       | —           | required when the uri is set                                |
+| `PASHQ_S3_BUCKET`           | —           | S3-valid: 3-63 lowercase letters, digits, hyphens           |
+| `PASHQ_S3_REGION`           | `us-east-1` |                                                             |
+| `PASHQ_S3_AVATAR_PREFIX`    | `avatars`   | folder inside the bucket                                    |
+| `PASHQ_S3_PRODUCT_PREFIX`   | `products`  | folder for product and SKU image objects                    |
+| `PASHQ_S3_PRESIGN_TTL_MS`   | `3600000`   | how long a signed URL stays valid                           |
 
 ### Versioning Convention
 

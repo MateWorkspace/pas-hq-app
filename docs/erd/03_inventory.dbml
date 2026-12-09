@@ -2,12 +2,21 @@ Table locations [headercolor: #0EA5E9] {
     Note: '''
 A physical site that holds stock: an outlet (store) or a warehouse. kind selects the
 site role; kind-specific rules stay in the application.
+
+address and the coordinates are independent. One says what to write on a delivery,
+the other where the building is: a pin can be moved without touching the label, and
+the label corrected without moving the pin. Either may be absent.
+
+The list's search box matches name and address, so both carry a trigram index
+(pg_trgm) for `ILIKE '%term%'`. Neither is unique beyond name; two sites on one
+street are a real thing.
 '''
 
     id           BIGINT      [pk, increment]
     kind         TEXT        [not null, note: 'store or warehouse.']
     name         TEXT        [not null]
     description  TEXT        [not null, default: '']
+    address      TEXT        [not null, default: '', note: 'Postal address, free text, independent of the coordinates. Empty when not recorded.']
     location_lat DOUBLE      [note: 'WGS84 latitude; NULL when unknown.']
     location_lng DOUBLE      [note: 'WGS84 longitude; NULL when unknown.']
     is_active    BOOLEAN     [not null, default: true]

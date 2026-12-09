@@ -99,7 +99,7 @@ impl BaseAuthRepository for FakeBaseAuth {
         Box::pin(async move { Ok(Some(auth)) })
     }
 
-    fn find_by_username<'a>(
+    fn find_by_login<'a>(
         &'a self,
         _: &'a AppContext,
         _: Option<&'a mut dyn DbExecutor>,

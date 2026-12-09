@@ -9,10 +9,11 @@ use super::super::UsecaseFuture;
 /// succeeds; the returned claims are then used to build the user context. Profile
 /// reads run under an authenticated context and re-resolve live state.
 pub trait Session: Send + Sync {
-    /// Exchange username/password credentials for an access and refresh pair.
+    /// Exchange a login identifier and password for an access and refresh pair.
     ///
-    /// A wrong password and an unknown username fail identically, so the call never
-    /// reveals which usernames exist. A suspended or inactive account is rejected
+    /// The identifier is a username, a verified email, or a verified phone. A wrong
+    /// password and an unknown identifier fail identically, so the call never
+    /// reveals which accounts exist. A suspended or inactive account is rejected
     /// after the password is verified.
     fn sign_in<'a>(
         &'a self,

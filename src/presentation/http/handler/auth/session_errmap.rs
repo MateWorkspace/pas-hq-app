@@ -5,7 +5,7 @@ pub(crate) fn sign_in_error(error: UsecaseError) -> ApiError {
     match error {
         UsecaseError::Password(PasswordError::Mismatch) => ApiError::unauthorized(
             "INVALID_CREDENTIALS",
-            "The username or password you entered is incorrect.",
+            "The login details you entered are incorrect.",
         ),
         UsecaseError::Password(PasswordError::CompareFailed) => ApiError::internal(
             "SIGN_IN_FAILED",

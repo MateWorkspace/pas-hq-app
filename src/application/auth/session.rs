@@ -212,7 +212,7 @@ impl Session for SessionUsecase {
         Box::pin(async move {
             let auth = match self
                 .base_auths
-                .find_by_username(context, None, &input.username)
+                .find_by_login(context, None, &input.username)
                 .await
             {
                 Ok(Some(auth)) => auth,
@@ -220,7 +220,7 @@ impl Session for SessionUsecase {
                     self.logger.warn(
                         context,
                         "application/auth/session/sign_in",
-                        "sign-in failed because the username is unknown",
+                        "sign-in failed because the login identifier is unknown",
                         None,
                     );
                     return Err(UsecaseError::Password(PasswordError::Mismatch));

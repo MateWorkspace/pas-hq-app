@@ -124,11 +124,11 @@ impl BaseAuthRepository for PostgresBaseAuth {
         })
     }
 
-    fn find_by_username<'a>(
+    fn find_by_login<'a>(
         &'a self,
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
-        username: &'a str,
+        identifier: &'a str,
     ) -> RepositoryFuture<'a, Option<BaseAuth>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
@@ -137,7 +137,7 @@ impl BaseAuthRepository for PostgresBaseAuth {
                 None => &mut pool_executor,
             };
             let result: Result<Option<BaseAuth>, OperationError> = async {
-                let mut query = query::find_by_username(username);
+                let mut query = query::find_by_login(identifier);
                 match executor.fetch_optional(query.build()).await? {
                     Some(row) => Ok(Some(scan::base_auth::decode(&row)?)),
                     None => Ok(None),
@@ -147,7 +147,7 @@ impl BaseAuthRepository for PostgresBaseAuth {
             finish(
                 self.logger.as_ref(),
                 context,
-                "repository/base_auth/find_by_username",
+                "repository/base_auth/find_by_login",
                 result,
                 || RepositoryError::BaseAuthNotFound,
             )

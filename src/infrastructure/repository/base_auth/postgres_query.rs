@@ -42,12 +42,36 @@ pub(super) fn find_by_user_id(user_id: i64) -> QueryBuilder<Postgres> {
     query
 }
 
-pub(super) fn find_by_username(username: &str) -> QueryBuilder<Postgres> {
-    let mut query = select();
+pub(super) fn find_by_login(identifier: &str) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT ");
     query
-        .push(" WHERE username = ")
-        .push_bind(username.to_owned())
-        .push(" LIMIT 1");
+        .push(COLUMNS)
+        .push(" FROM base_auths CROSS JOIN (SELECT ")
+        .push_bind(identifier.to_owned())
+        .push("::text AS value) AS login WHERE username = login.value")
+        .push(" OR (is_email_verified = TRUE AND lower(email) = lower(login.value))")
+        .push(
+            " OR (is_phone_verified = TRUE AND (
+                phone = login.value
+                OR phone = 'ID' || login.value
+                OR (
+                    length(regexp_replace(login.value, '\\D', '', 'g')) >= 7
+                    AND right(regexp_replace(phone, '\\D', '', 'g'), length(regexp_replace(login.value, '\\D', '', 'g'))) = regexp_replace(login.value, '\\D', '', 'g')
+                )
+                OR (
+                    left(regexp_replace(login.value, '\\D', '', 'g'), 1) = '0'
+                    AND length(regexp_replace(login.value, '\\D', '', 'g')) >= 8
+                    AND right(regexp_replace(phone, '\\D', '', 'g'), length(regexp_replace(login.value, '\\D', '', 'g')) - 1) = substr(regexp_replace(login.value, '\\D', '', 'g'), 2)
+                )
+            ))",
+        )
+        .push(
+            " ORDER BY CASE
+                WHEN username = login.value THEN 0
+                WHEN is_email_verified = TRUE AND lower(email) = lower(login.value) THEN 1
+                ELSE 2
+             END, id ASC LIMIT 1",
+        );
     query
 }
 

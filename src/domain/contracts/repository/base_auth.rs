@@ -38,11 +38,16 @@ pub trait BaseAuthRepository: Send + Sync {
         user_id: i64,
     ) -> RepositoryFuture<'a, Option<BaseAuth>>;
 
-    fn find_by_username<'a>(
+    /// Resolve a sign-in identifier: username, verified email, or verified phone.
+    ///
+    /// Email matching is case-insensitive. Phone matching accepts the stored
+    /// `ISO+dial` form, an international `+…` form, or a national form with a
+    /// leading zero. An unverified contact is never a login identifier.
+    fn find_by_login<'a>(
         &'a self,
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
-        username: &'a str,
+        identifier: &'a str,
     ) -> RepositoryFuture<'a, Option<BaseAuth>>;
 
     fn update<'a>(

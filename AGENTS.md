@@ -14,9 +14,9 @@ is no gRPC listener, no cron worker, no message broker, and no background queue.
 
 What the service does today:
 
-- **Identity and access.** Username/password sign-in issuing an HS256 access and
-  refresh token pair, plus long-lived API keys (`pas-…`) that resolve to the
-  same claims. Roles hold permissions through a grant table. Every
+- **Identity and access.** Credential sign-in with a username, a verified email,
+  or a verified phone, issuing an HS256 access and refresh token pair, plus
+  long-lived API keys (`pas-…`) that resolve to the same claims. Roles hold permissions through a grant table. Every
   administrative operation is authorized by a permission check against the
   caller's role. A signed-in account can verify its own email with a short-lived
   OTP delivered through the configured SMTP relays.
@@ -77,7 +77,7 @@ Seventeen tables, in dependency order:
 | `permissions`                | Stable authorization actions such as `product:create`. Created, never updated or deleted.                                                  |
 | `users`                      | Application identities. Exactly one `role_id`. `is_active` gates login; `suspended_until` suspends without deactivating.                   |
 | `role_permission`            | The only source of effective authorization. Unique per `(role_id, permission_id)`.                                                         |
-| `base_auths`                 | Username/password credentials, one per user. Only the bcrypt hash is stored.                                                               |
+| `base_auths`                 | Login credentials, one per user: username/password plus optional verified email and phone. Only the bcrypt hash is stored.                 |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`. `address` is free text, independent of the coordinates.                           |
 | `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown; `currency` is the ISO 4217 code every price uses. |
@@ -651,6 +651,13 @@ POST   /locations/{id}/deactivate
 
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
+
+`POST /auth/sign-in` keeps its `username` field name but resolves it as a login
+identifier: an exact username, a case-insensitive **verified** email, or a
+**verified** phone. Phone matching accepts the stored `ISO+dial` form, an
+international `+…` form, or a national form with a leading zero. Unverified
+contacts are never login identifiers; a failed identifier and a wrong password
+answer identically.
 
 `GET /api-keys` accepts `name_contains`, matched against the key name **and** its
 owner's display name. Every API-key response carries `user_name`, projected from

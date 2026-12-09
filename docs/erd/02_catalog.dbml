@@ -163,7 +163,7 @@ There is no price history; a price is overwritten in place.
     id          BIGINT      [pk, increment]
     sku_id      BIGINT      [not null]
     location_id BIGINT      [note: 'NULL is the global price; otherwise overrides it for that location.']
-    amount      NUMERIC     [not null, note: 'Exact decimal amount, in the product''s currency.']
+    amount      NUMERIC     [not null, note: 'Exact decimal amount, in the product currency.']
     created_at  timestamptz [not null, default: `NOW()`]
     updated_at  timestamptz
     created_by  BIGINT

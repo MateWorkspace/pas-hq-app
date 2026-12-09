@@ -1,6 +1,38 @@
 use serde::Deserialize;
 
-use crate::domain::usecases::{access::api_key::CreateApiKey, profile::api_key::CreateOwnApiKey};
+use crate::{
+    domain::usecases::{
+        access::api_key::{CreateApiKey, ListApiKeys},
+        profile::api_key::CreateOwnApiKey,
+    },
+    presentation::http::dto::request::page::page_from,
+};
+
+/// The administrator list's paging plus its one search term.
+///
+/// Limits are declared flat here rather than flattened from `PageQuery`: the query
+/// extractor uses `serde_urlencoded`, which cannot deserialize flattened structs.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListApiKeysQuery {
+    #[serde(default)]
+    pub limit: u32,
+    #[serde(default)]
+    pub offset: u32,
+    pub name_contains: Option<String>,
+}
+
+impl ListApiKeysQuery {
+    pub(crate) fn into_list(self) -> ListApiKeys {
+        ListApiKeys {
+            name_contains: self
+                .name_contains
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty()),
+            page: page_from(self.limit, self.offset),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

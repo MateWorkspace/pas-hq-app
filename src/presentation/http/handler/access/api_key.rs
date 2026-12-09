@@ -15,7 +15,7 @@ use crate::presentation::http::{
     Dependencies,
     dto::{
         request::{
-            api_key::{CreateApiKeyRequest, SetActiveRequest},
+            api_key::{CreateApiKeyRequest, ListApiKeysQuery, SetActiveRequest},
             page::PageQuery,
             path::IdPath,
         },
@@ -46,14 +46,15 @@ pub(crate) fn routes() -> Router<Arc<Dependencies>> {
 async fn list_api_keys(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
-    query: Result<Query<PageQuery>, QueryRejection>,
+    query: Result<Query<ListApiKeysQuery>, QueryRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let Query(page) = query?;
-    let page = page.into_page();
+    let Query(query) = query?;
+    let request = query.into_list();
+    let page = request.page;
 
     let keys = dependencies
         .manage_api_key
-        .list_api_keys(&context, page)
+        .list_api_keys(&context, request)
         .await
         .map_err(list_error)?;
 

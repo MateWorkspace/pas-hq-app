@@ -9,6 +9,7 @@ use super::{model::AuditResponse, page::PageResponse};
 pub struct ApiKeyResponse {
     pub id: i64,
     pub user_id: i64,
+    pub user_name: String,
     pub name: String,
     pub description: String,
     pub redacted: String,
@@ -33,6 +34,7 @@ pub(crate) fn api_key(value: ApiKey) -> ApiKeyResponse {
     ApiKeyResponse {
         id: value.id,
         user_id: value.user_id,
+        user_name: value.user_name,
         name: value.name,
         description: value.description,
         redacted: value.redacted,

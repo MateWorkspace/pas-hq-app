@@ -89,23 +89,15 @@ impl UserManagement {
     }
 
     /// Drop cached claims for every key the user owns.
+    ///
+    /// The digest list is unpaginated on purpose: a claims invalidation that
+    /// stopped at a page boundary would leave some of the user's keys usable
+    /// under their old identity until the cache expired.
     async fn invalidate_user_api_keys(&self, context: &AppContext, user_id: i64, tag: &str) {
-        match self
-            .api_keys
-            .list_by_user(
-                context,
-                None,
-                user_id,
-                Pagination {
-                    limit: 1_000,
-                    offset: 0,
-                },
-            )
-            .await
-        {
-            Ok(keys) => {
-                for key in keys.items {
-                    self.api_key_cache.remove(context, &key.hashed_key).await;
+        match self.api_keys.hashes_by_user(context, None, user_id).await {
+            Ok(hashes) => {
+                for hash in hashes {
+                    self.api_key_cache.remove(context, &hash).await;
                 }
             }
             Err(error) => {
@@ -256,9 +248,10 @@ impl ManageUser for UserManagement {
                 return Err(UsecaseError::Validation(error));
             }
 
-            // A cached key carries the user's role, so any identity-bearing change
-            // must drop the cached claims instead of waiting for the TTL.
+            // A cached key carries the user's name and role, so any identity-bearing
+            // change must drop the cached claims instead of waiting for the TTL.
             let invalidates_credentials = input.role_id.is_some()
+                || input.name.is_some()
                 || input.is_active.is_some()
                 || input.suspended_until.is_some()
                 || input.clear_suspended_until;

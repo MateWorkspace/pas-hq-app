@@ -6,6 +6,7 @@ pub(crate) fn decode(row: &PgRow) -> Result<ApiKey, sqlx::Error> {
     Ok(ApiKey {
         id: row.try_get("id")?,
         user_id: row.try_get("user_id")?,
+        user_name: row.try_get("user_name")?,
         name: row.try_get("name")?,
         description: row.try_get("description")?,
         redacted: row.try_get("redacted")?,

@@ -11,7 +11,7 @@ pub trait ManageApiKey: Send + Sync {
     fn list_api_keys<'a>(
         &'a self,
         context: &'a AppContext,
-        page: Page,
+        input: ListApiKeys,
     ) -> UsecaseFuture<'a, PageSlice<ApiKey>>;
 
     fn list_user_api_keys<'a>(
@@ -39,6 +39,12 @@ pub trait ManageApiKey: Send + Sync {
     ) -> UsecaseFuture<'a, ApiKey>;
 
     fn delete_api_key<'a>(&'a self, context: &'a AppContext, id: i64) -> UsecaseFuture<'a, ()>;
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListApiKeys {
+    pub name_contains: Option<String>,
+    pub page: Page,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -113,7 +113,7 @@ impl ApiKeyClaimsCache for CachedApiKeyClaims {
             };
 
             self.cache
-                .set(context, &key, CacheKind::Individual, value)
+                .set(context, &key, CacheKind::ApiKey, value)
                 .await;
         })
     }

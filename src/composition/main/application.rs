@@ -156,6 +156,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     let manage_account: Arc<dyn ManageAccount> = Arc::new(AccountManagement::new(
         infrastructure.users.clone(),
         infrastructure.base_auths.clone(),
+        infrastructure.api_keys.clone(),
+        infrastructure.api_key_cache.clone(),
         infrastructure.object_storage.clone(),
         infrastructure.user_validator.clone(),
         infrastructure.auth_validator.clone(),

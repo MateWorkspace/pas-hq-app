@@ -8,7 +8,9 @@ use pas_hq_app::{
             caching::{ApiKeyClaimsCache, Cache, CacheFuture, CacheKind},
             repository::{
                 Pagination, RepositoryFuture,
-                api_key::{ApiKeyAuth as ApiKeyAuthRow, ApiKeyRepository, CreateArgs, RotateArgs},
+                api_key::{
+                    ApiKeyAuth as ApiKeyAuthRow, ApiKeyRepository, CreateArgs, ListArgs, RotateArgs,
+                },
             },
             utility::{ApiKey as ApiKeyGenerator, DbExecutor},
         },
@@ -21,6 +23,7 @@ use pas_hq_app::{
 #[derive(Default)]
 struct FakeCache {
     entries: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    last_kind: std::sync::Mutex<Option<CacheKind>>,
 }
 
 impl Cache for FakeCache {
@@ -33,10 +36,11 @@ impl Cache for FakeCache {
         &'a self,
         _: &'a AppContext,
         key: &'a str,
-        _: CacheKind,
+        kind: CacheKind,
         value: Vec<u8>,
     ) -> CacheFuture<'a, ()> {
         self.entries.lock().unwrap().insert(key.to_owned(), value);
+        *self.last_kind.lock().unwrap() = Some(kind);
         Box::pin(async {})
     }
 
@@ -94,9 +98,17 @@ impl ApiKeyRepository for FakeKeys {
         &'a self,
         _: &'a AppContext,
         _: Option<&'a mut dyn DbExecutor>,
-        _: Pagination,
+        _: ListArgs,
     ) -> RepositoryFuture<'a, PageSlice<ApiKeyEntity>> {
         Box::pin(async { Ok(PageSlice::of(Vec::new())) })
+    }
+    fn hashes_by_user<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: i64,
+    ) -> RepositoryFuture<'a, Vec<String>> {
+        Box::pin(async { Ok(Vec::new()) })
     }
     fn rotate<'a>(
         &'a self,
@@ -200,7 +212,7 @@ fn valid_key() -> String {
 
 #[tokio::test]
 async fn a_valid_key_resolves_claims_and_is_cached() {
-    let (keys, auth, _) = build(Some(auth_row(true, true)));
+    let (keys, auth, backend) = build(Some(auth_row(true, true)));
     let context = AppContext::default();
     let raw = valid_key();
 
@@ -208,6 +220,11 @@ async fn a_valid_key_resolves_claims_and_is_cached() {
     assert_eq!(claims.user_id, 7);
     assert_eq!(claims.role, "admin");
     assert_eq!(keys.calls(), 1);
+    assert_eq!(
+        *backend.last_kind.lock().unwrap(),
+        Some(CacheKind::ApiKey),
+        "key claims must use their own cache lifetime"
+    );
 
     let cached = auth.validate_api_key(&context, &raw).await.unwrap();
     assert_eq!(cached, claims);

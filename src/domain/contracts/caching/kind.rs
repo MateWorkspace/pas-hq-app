@@ -3,4 +3,6 @@
 pub enum CacheKind {
     Individual,
     List,
+    /// Resolved API-key claims, which have their own configured lifetime.
+    ApiKey,
 }

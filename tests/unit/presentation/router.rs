@@ -759,7 +759,7 @@ impl ManageApiKey for StubManageApiKey {
     fn list_api_keys<'a>(
         &'a self,
         _: &'a AppContext,
-        _: pas_hq_app::domain::usecases::Page,
+        _: pas_hq_app::domain::usecases::access::api_key::ListApiKeys,
     ) -> UsecaseFuture<'a, PageSlice<pas_hq_app::domain::models::entity::ApiKey>> {
         unreachable_repository()
     }

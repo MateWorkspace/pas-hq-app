@@ -16,7 +16,9 @@ use crate::{
         },
         usecases::{
             PageSlice, UsecaseFuture,
-            access::api_key::{CreateApiKey, ListUserApiKeys, ManageApiKey, SetApiKeyActive},
+            access::api_key::{
+                CreateApiKey, ListApiKeys, ListUserApiKeys, ManageApiKey, SetApiKeyActive,
+            },
             auth::api_key::IssuedApiKey,
             shared::PermissionGuard,
         },
@@ -89,7 +91,7 @@ impl ManageApiKey for ApiKeyManagement {
     fn list_api_keys<'a>(
         &'a self,
         context: &'a AppContext,
-        page: crate::domain::usecases::Page,
+        input: ListApiKeys,
     ) -> UsecaseFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             self.permission_guard
@@ -100,9 +102,12 @@ impl ManageApiKey for ApiKeyManagement {
                 .list_all(
                     context,
                     None,
-                    crate::domain::contracts::repository::Pagination {
-                        limit: page.limit,
-                        offset: page.offset,
+                    crate::domain::contracts::repository::api_key::ListArgs {
+                        name_contains: input.name_contains,
+                        pagination: crate::domain::contracts::repository::Pagination {
+                            limit: input.page.limit,
+                            offset: input.page.offset,
+                        },
                     },
                 )
                 .await
@@ -296,9 +301,9 @@ impl ManageApiKey for ApiKeyManagement {
                 .await
             {
                 Ok(updated) => {
-                    if !input.is_active {
-                        self.cache.remove(context, &key.hashed_key).await;
-                    }
+                    // Both directions: a disabled key must not keep working from a
+                    // cached entry, and a reactivated key must not inherit one.
+                    self.cache.remove(context, &key.hashed_key).await;
                     let meta = Meta::from([
                         ("api_key_id".into(), updated.id.into()),
                         ("is_active".into(), input.is_active.into()),

@@ -40,8 +40,19 @@ pub trait ApiKeyRepository: Send + Sync {
         &'a self,
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
-        pagination: Pagination,
+        filter: ListArgs,
     ) -> RepositoryFuture<'a, PageSlice<ApiKey>>;
+
+    /// Every key digest owned by one user, for cache invalidation.
+    ///
+    /// Deliberately unpaginated: a claims invalidation must not leave a key behind
+    /// because it happened to fall past a page boundary.
+    fn hashes_by_user<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        user_id: i64,
+    ) -> RepositoryFuture<'a, Vec<String>>;
 
     /// Replace the digest and preview of an existing key, keeping its identity.
     fn rotate<'a>(
@@ -84,6 +95,13 @@ pub trait ApiKeyRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         hashed_key: &'a str,
     ) -> RepositoryFuture<'a, Option<ApiKeyAuth>>;
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ListArgs {
+    /// Matched against the key name and its owner's name.
+    pub name_contains: Option<String>,
+    pub pagination: Pagination,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

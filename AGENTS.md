@@ -174,14 +174,16 @@ Current seeds:
 - `20261129000000_seed_roles_and_permissions` — the `super`, `admin`, and `user`
   roles (`user` is the default), all 40 permissions, and the grants. `super`
   receives every permission through a `CROSS JOIN`, so a permission added later
-  is covered automatically; `admin` receives everything except `role:delete` and
-  `apikey:delete`; `user` receives read-only catalog and stock permissions.
+  is covered automatically; `admin` receives everything except `role:delete`;
+  `user` receives read-only catalog and stock permissions.
 - `20261129000001_seed_default_users` — the `super`, `admin`, and `user`
   accounts. Each uses an independently salted bcrypt hash. The deployment
   password is documented in the file header and **must be changed immediately
   after deployment**.
 - `20261129000002_seed_user_reset_password` adds `user:reset_password` and
   grants it to the seeded `super` role.
+- `20261209030000_grant_admin_api_key_delete` gives `admin` the delete grant the
+  Administration API keys screen offers. `role:delete` remains super-only.
 
 Define new permission slugs and their group membership in
 `src/application/shared/permissions.rs`, then provision the corresponding
@@ -351,10 +353,13 @@ Logger> }` and implements the contract. Every method follows the same shape:
 **Caching** — `caching/`:
 
 - `cache/moka.rs` and `cache/redis.rs` both implement `Cache`. Moka is
-  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). Cache
-  failures are logged and treated as misses, never as domain errors.
-- `api_key.rs` wraps any `Cache` to store `AccessClaims` under the key digest.
-  Entries are removed by exact key, so no namespace is needed.
+  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). The three
+  kinds are `Individual`, `List`, and `ApiKey`, each with its own configured
+  lifetime. Cache failures are logged and treated as misses, never as domain
+  errors.
+- `api_key.rs` wraps any `Cache` to store `AccessClaims` under the key digest
+  with `CacheKind::ApiKey`. Entries are removed by exact key, so no namespace is
+  needed.
 
 **Utilities** — `utility/`:
 
@@ -466,11 +471,14 @@ Hard rules:
   cleanup problem, not a failed regeneration. Variant and
   selection usecases deliberately do _not_ regenerate; they log that
   regeneration is now required.
-- **Cache invalidation is explicit.** Rotating, disabling, or deleting an API
-  key removes its digest entry. Deleting a user removes every key of that user
-  inside the transaction. Updating a user's role, active state, or suspension
-  invalidates all of their keys, so a role change takes effect immediately
-  instead of after the TTL.
+- **Cache invalidation is explicit.** Rotating, activating, disabling, or
+  deleting an API key removes its digest entry. Deleting a user removes every
+  key of that user inside the transaction. Updating a user's name, role, active
+  state, or suspension invalidates all of their keys, and so does renaming one's
+  own account, because cached claims carry the owner's name and role. The
+  invalidation lists every digest for the owner rather than paging through them,
+  so no key is left behind past a page boundary. Key claims use
+  `CacheKind::ApiKey`, whose lifetime is `PASHQ_AUTH_API_KEY_CACHE_TTL_MS`.
 - **Transactions own rollback.** Never swallow an error inside a `with_tx`
   callback; the callback's error type is `UsecaseError`, which implements
   `From<sqlx::Error>` so begin and commit failures surface safely.
@@ -617,6 +625,11 @@ POST   /locations/{id}/deactivate
 
 `/products/{id}/skus/regenerate` accepts `?dry_run=true` to return the plan
 without writing.
+
+`GET /api-keys` accepts `name_contains`, matched against the key name **and** its
+owner's display name. Every API-key response carries `user_name`, projected from
+`users` in the same read; `GET /users/{id}/api-keys` and the profile list do not
+take the search term.
 
 **A site's address and its coordinates are independent.** `locations.address` is one
 free-text column, not street/city/province parts: the formats of the region this ships

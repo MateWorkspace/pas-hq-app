@@ -10,7 +10,12 @@ use pas_hq_app::{
 
 #[tokio::test]
 async fn moka_cache_stores_overwrites_and_removes_values() {
-    let cache = MokaCache::new(16, Duration::from_secs(60), Duration::from_secs(5));
+    let cache = MokaCache::new(
+        16,
+        Duration::from_secs(60),
+        Duration::from_secs(5),
+        Duration::from_secs(30),
+    );
     let context = AppContext::default();
 
     assert!(cache.get(&context, "key").await.is_none());

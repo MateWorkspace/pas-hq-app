@@ -7,7 +7,7 @@ use crate::{
         contracts::{
             repository::{
                 Pagination, RepositoryFuture,
-                api_key::{ApiKeyAuth, ApiKeyRepository, CreateArgs, RotateArgs},
+                api_key::{ApiKeyAuth, ApiKeyRepository, CreateArgs, ListArgs, RotateArgs},
             },
             utility::{DbExecutor, Logger},
         },
@@ -135,7 +135,7 @@ impl ApiKeyRepository for PostgresApiKey {
         &'a self,
         context: &'a AppContext,
         executor: Option<&'a mut dyn DbExecutor>,
-        pagination: Pagination,
+        filter: ListArgs,
     ) -> RepositoryFuture<'a, PageSlice<ApiKey>> {
         Box::pin(async move {
             let mut pool_executor = PoolExecutor::new(self.database.clone());
@@ -144,13 +144,13 @@ impl ApiKeyRepository for PostgresApiKey {
                 None => &mut pool_executor,
             };
             let result: Result<PageSlice<ApiKey>, OperationError> = async {
-                let mut query = query::list_all(pagination);
+                let mut query = query::list_all(&filter);
                 let rows = executor.fetch_all(query.build()).await?;
                 let mut items = Vec::with_capacity(rows.len());
                 for row in &rows {
                     items.push(scan::api_key::decode(row)?);
                 }
-                let mut counting = query::count_all();
+                let mut counting = query::count_all(&filter);
                 let total = count_total(&executor.fetch_one(counting.build()).await?)?;
                 Ok(PageSlice::new(items, total))
             }
@@ -159,6 +159,38 @@ impl ApiKeyRepository for PostgresApiKey {
                 self.logger.as_ref(),
                 context,
                 "repository/api_key/list_all",
+                result,
+                || RepositoryError::ApiKeyNotFound,
+            )
+        })
+    }
+
+    fn hashes_by_user<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        user_id: i64,
+    ) -> RepositoryFuture<'a, Vec<String>> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<Vec<String>, OperationError> = async {
+                let mut query = query::hashes_by_user(user_id);
+                let rows = executor.fetch_all(query.build()).await?;
+                let mut items = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    items.push(row.try_get("hashed_key")?);
+                }
+                Ok(items)
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/api_key/hashes_by_user",
                 result,
                 || RepositoryError::ApiKeyNotFound,
             )

@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use crate::domain::{
     contracts::{
+        caching::ApiKeyClaimsCache,
         repository::{
+            api_key::ApiKeyRepository,
             base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
             user::{UpdateArgs, UserRepository},
         },
@@ -29,6 +31,8 @@ use crate::domain::{
 pub struct AccountManagement {
     users: Arc<dyn UserRepository>,
     base_auths: Arc<dyn BaseAuthRepository>,
+    api_keys: Arc<dyn ApiKeyRepository>,
+    api_key_cache: Arc<dyn ApiKeyClaimsCache>,
     storage: Arc<dyn ObjectStorage>,
     validator: Arc<dyn UserValidator>,
     auth_validator: Arc<dyn AuthValidator>,
@@ -40,6 +44,8 @@ impl AccountManagement {
     pub fn new(
         users: Arc<dyn UserRepository>,
         base_auths: Arc<dyn BaseAuthRepository>,
+        api_keys: Arc<dyn ApiKeyRepository>,
+        api_key_cache: Arc<dyn ApiKeyClaimsCache>,
         storage: Arc<dyn ObjectStorage>,
         validator: Arc<dyn UserValidator>,
         auth_validator: Arc<dyn AuthValidator>,
@@ -48,6 +54,8 @@ impl AccountManagement {
         Self {
             users,
             base_auths,
+            api_keys,
+            api_key_cache,
             storage,
             validator,
             auth_validator,
@@ -65,6 +73,28 @@ impl AccountManagement {
         let meta = Meta::from([("error_code".into(), error.code().into())]);
         self.logger
             .error(context, tag, &error.to_string(), Some(&meta));
+    }
+
+    /// Drop the caller's cached key claims after a rename.
+    ///
+    /// A key resolves to its owner's name and role, so a renamed account must not
+    /// keep authenticating under the old name until the cache expires.
+    async fn invalidate_api_keys(&self, context: &AppContext, user_id: i64, tag: &str) {
+        match self.api_keys.hashes_by_user(context, None, user_id).await {
+            Ok(hashes) => {
+                for hash in hashes {
+                    self.api_key_cache.remove(context, &hash).await;
+                }
+            }
+            Err(error) => {
+                self.logger.warn(
+                    context,
+                    tag,
+                    "cached api key claims could not be invalidated after an account change",
+                    Some(&Meta::from([("error_code".into(), error.code().into())])),
+                );
+            }
+        }
     }
 
     fn actor(&self, context: &AppContext, tag: &str) -> Result<i64, UsecaseError> {
@@ -155,6 +185,7 @@ impl ManageAccount for AccountManagement {
     ) -> UsecaseFuture<'a, AccountDetail> {
         Box::pin(async move {
             let user_id = self.actor(context, "application/profile/account/update")?;
+            let renames = input.name.is_some();
 
             // Validate everything before writing anything: a rejected username after
             // the name was saved would leave a half-applied edit.
@@ -211,6 +242,11 @@ impl ManageAccount for AccountManagement {
                     return Err(UsecaseError::Repository(error));
                 }
             };
+
+            if renames {
+                self.invalidate_api_keys(context, user_id, "application/profile/account/update")
+                    .await;
+            }
 
             let touches_credentials =
                 input.username.is_some() || input.email.is_some() || input.phone.is_some();

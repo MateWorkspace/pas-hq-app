@@ -2,12 +2,13 @@ use sqlx::{Postgres, QueryBuilder};
 
 use crate::domain::contracts::repository::{
     Pagination,
-    api_key::{CreateArgs, RotateArgs},
+    api_key::{CreateArgs, ListArgs, RotateArgs},
 };
 
-use super::super::shared::query::push_pagination;
+use super::super::shared::query::{push_name_contains_any, push_pagination};
 
-const COLUMNS: &str = "id, user_id, name, description, redacted, hashed_key, is_active, created_at, updated_at, created_by, updated_by";
+const COLUMNS: &str = "api_keys.id, api_keys.user_id, api_keys.name, api_keys.description, api_keys.redacted, api_keys.hashed_key, api_keys.is_active, api_keys.created_at, api_keys.updated_at, api_keys.created_by, api_keys.updated_by, \
+     (SELECT name FROM users WHERE users.id = api_keys.user_id) AS user_name";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -55,14 +56,33 @@ pub(super) fn count_by_user(user_id: i64) -> QueryBuilder<Postgres> {
     query
 }
 
-pub(super) fn count_all() -> QueryBuilder<Postgres> {
-    QueryBuilder::new("SELECT COUNT(*) FROM api_keys WHERE TRUE")
+/// The administrator filter half, shared by the page and its count.
+fn push_all_filters(query: &mut QueryBuilder<Postgres>, filter: &ListArgs) {
+    query.push(" WHERE TRUE");
+    if let Some(value) = &filter.name_contains {
+        push_name_contains_any(query, &["api_keys.name", "u.name"], value);
+    }
 }
 
-pub(super) fn list_all(pagination: Pagination) -> QueryBuilder<Postgres> {
+pub(super) fn count_all(filter: &ListArgs) -> QueryBuilder<Postgres> {
+    let mut query =
+        QueryBuilder::new("SELECT COUNT(*) FROM api_keys JOIN users u ON u.id = api_keys.user_id");
+    push_all_filters(&mut query, filter);
+    query
+}
+
+pub(super) fn list_all(filter: &ListArgs) -> QueryBuilder<Postgres> {
     let mut query = select();
-    query.push(" WHERE TRUE ORDER BY user_id ASC, name ASC, id ASC");
-    push_pagination(&mut query, pagination);
+    query.push(" JOIN users u ON u.id = api_keys.user_id");
+    push_all_filters(&mut query, filter);
+    query.push(" ORDER BY u.name ASC, api_keys.name ASC, api_keys.id ASC");
+    push_pagination(&mut query, filter.pagination);
+    query
+}
+
+pub(super) fn hashes_by_user(user_id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT hashed_key FROM api_keys WHERE user_id = ");
+    query.push_bind(user_id).push(" ORDER BY id ASC");
     query
 }
 

@@ -105,12 +105,14 @@ async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, 
             env.cache_max_capacity,
             env.cache_individual_ttl,
             env.cache_list_ttl,
+            env.auth_api_key_cache_ttl,
         ))),
         CacheBackend::Redis => Ok(Arc::new(
             RedisCache::new(
                 &env.redis_url,
                 env.cache_individual_ttl,
                 env.cache_list_ttl,
+                env.auth_api_key_cache_ttl,
                 logger,
             )
             .await

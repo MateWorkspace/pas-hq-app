@@ -10,6 +10,8 @@ use chrono::{DateTime, Utc};
 pub struct ApiKey {
     pub id: i64,
     pub user_id: i64,
+    /// The owner's current display name, read with the key for administrator views.
+    pub user_name: String,
     pub name: String,
     pub description: String,
     pub redacted: String,
@@ -27,6 +29,7 @@ impl fmt::Debug for ApiKey {
             .debug_struct("ApiKey")
             .field("id", &self.id)
             .field("user_id", &self.user_id)
+            .field("user_name", &self.user_name)
             .field("name", &self.name)
             .field("description", &self.description)
             .field("redacted", &self.redacted)

@@ -277,9 +277,9 @@ impl ManageOwnApiKey for OwnApiKeyManagement {
                 .await
             {
                 Ok(updated) => {
-                    if !is_active {
-                        self.cache.remove(context, &hashed_key).await;
-                    }
+                    // Both directions: a disabled key must not keep working from a
+                    // cached entry, and a reactivated key must not inherit one.
+                    self.cache.remove(context, &hashed_key).await;
                     let meta = Meta::from([
                         ("api_key_id".into(), updated.id.into()),
                         ("is_active".into(), is_active.into()),

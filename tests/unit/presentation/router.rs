@@ -26,7 +26,10 @@ use pas_hq_app::{
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
             misc::CreateAppContext,
-            profile::{ChangePassword, ManageAccount, ManageAvatar, ManageOwnApiKey},
+            profile::{
+                ChangePassword, ManageAccount, ManageAvatar, ManageEmailVerification,
+                ManageOwnApiKey,
+            },
         },
     },
     presentation::http::{Dependencies, router},
@@ -221,6 +224,7 @@ stub_usecase!(StubLocation);
 stub_usecase!(StubApiKeyAuth);
 stub_usecase!(StubManageApiKey);
 stub_usecase!(StubManageOwnApiKey);
+stub_usecase!(StubEmailVerification);
 
 /// List stubs return an empty page so query parsing is the only variable.
 /// An empty page, for the list stubs whose result is now a `PageSlice`.
@@ -831,6 +835,26 @@ impl ManageOwnApiKey for StubManageOwnApiKey {
     }
 }
 
+impl ManageEmailVerification for StubEmailVerification {
+    fn send_email_verification<'a>(
+        &'a self,
+        _: &'a AppContext,
+    ) -> UsecaseFuture<
+        'a,
+        pas_hq_app::domain::usecases::profile::email_verify::EmailVerificationChallenge,
+    > {
+        unreachable_repository()
+    }
+
+    fn verify_email<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::profile::email_verify::VerifyEmail,
+    ) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+}
+
 /// Build the test router with fixed build metadata.
 pub(crate) fn stub_app() -> axum::Router {
     router(
@@ -857,6 +881,7 @@ pub(crate) fn stub_dependencies() -> Dependencies {
         validate_api_key: Arc::new(StubApiKeyAuth),
         manage_api_key: Arc::new(StubManageApiKey),
         manage_own_api_key: Arc::new(StubManageOwnApiKey),
+        manage_email_verification: Arc::new(StubEmailVerification),
         manage_role: Arc::new(StubRole),
         manage_permission: Arc::new(StubPermission),
         manage_user: Arc::new(StubUser),

@@ -14,7 +14,7 @@ use std::{
 use url::Url;
 
 use crate::domain::models::{
-    AppEnv, CacheBackend,
+    AppEnv, CacheBackend, SmtpRelay,
     logger::{Format, Level},
 };
 
@@ -50,6 +50,18 @@ const S3_BASE_URL: &str = "PASHQ_S3_BASE_URL_REPLACE";
 const S3_AVATAR_PREFIX: &str = "PASHQ_S3_AVATAR_PREFIX";
 const S3_PRODUCT_PREFIX: &str = "PASHQ_S3_PRODUCT_PREFIX";
 const S3_PRESIGN_TTL: &str = "PASHQ_S3_PRESIGN_TTL_MS";
+const SMTP_SERVER_0: &str = "PASHQ_SMTP_SERVER_0";
+const SMTP_PORT_0: &str = "PASHQ_SMTP_PORT_0";
+const SMTP_LOGIN_0: &str = "PASHQ_SMTP_LOGIN_0";
+const SMTP_PASSWORD_0: &str = "PASHQ_SMTP_PASSWORD_0";
+const SMTP_SERVER_1: &str = "PASHQ_SMTP_SERVER_1";
+const SMTP_PORT_1: &str = "PASHQ_SMTP_PORT_1";
+const SMTP_LOGIN_1: &str = "PASHQ_SMTP_LOGIN_1";
+const SMTP_PASSWORD_1: &str = "PASHQ_SMTP_PASSWORD_1";
+const SMTP_FROM: &str = "PASHQ_SMTP_FROM";
+const EMAIL_VERIF_OTP_EXPIRY: &str = "PASHQ_EMAIL_VERIF_OTP_EXPIRY";
+const EMAIL_VERIF_OTP_RESEND_AFTER: &str = "PASHQ_EMAIL_VERIF_OTP_RESEND_AFTER";
+const EMAIL_VERIF_OTP_SECRET: &str = "PASHQ_EMAIL_VERIF_OTP_SECRET";
 
 /// Load an optional `.env` from the working directory
 pub fn load() -> Result<AppEnv, LoadError> {
@@ -251,6 +263,82 @@ fn from_sources(
     let s3_avatar_prefix = folder(S3_AVATAR_PREFIX, get(S3_AVATAR_PREFIX, Some("avatars"))?)?;
     let s3_product_prefix = folder(S3_PRODUCT_PREFIX, get(S3_PRODUCT_PREFIX, Some("products"))?)?;
 
+    let relay = |server_name: &'static str,
+                 port_name: &'static str,
+                 login_name: &'static str,
+                 password_name: &'static str|
+     -> Result<Option<SmtpRelay>, LoadError> {
+        let server = get(server_name, Some(""))?;
+        if server.trim().is_empty() {
+            return Ok(None);
+        }
+
+        let port = get(port_name, Some("587"))?
+            .parse::<u16>()
+            .ok()
+            .filter(|port| *port > 0)
+            .ok_or(LoadError::Variable {
+                name: port_name,
+                reason: "must be an integer from 1 to 65535",
+            })?;
+        let login = nonblank(login_name, get(login_name, Some(""))?)?;
+        let password = get(password_name, Some(""))?;
+        if password.is_empty() {
+            return Err(LoadError::Variable {
+                name: password_name,
+                reason: "must be supplied when the relay has a server",
+            });
+        }
+
+        Ok(Some(SmtpRelay {
+            server: server.trim().to_owned(),
+            port,
+            login,
+            password,
+        }))
+    };
+
+    let primary = relay(SMTP_SERVER_0, SMTP_PORT_0, SMTP_LOGIN_0, SMTP_PASSWORD_0)?;
+    let fallback = relay(SMTP_SERVER_1, SMTP_PORT_1, SMTP_LOGIN_1, SMTP_PASSWORD_1)?;
+    if primary.is_none() && fallback.is_some() {
+        return Err(LoadError::Variable {
+            name: SMTP_SERVER_0,
+            reason: "must be supplied when the fallback relay is configured",
+        });
+    }
+
+    let smtp_relays: Vec<SmtpRelay> = primary.into_iter().chain(fallback).collect();
+
+    let smtp_from = if smtp_relays.is_empty() {
+        get(SMTP_FROM, Some(""))?
+    } else {
+        mailbox(SMTP_FROM, get(SMTP_FROM, Some(""))?)?
+    };
+
+    let email_verif_otp_expiry = human_duration(
+        EMAIL_VERIF_OTP_EXPIRY,
+        get(EMAIL_VERIF_OTP_EXPIRY, Some("5m"))?,
+    )?;
+    let email_verif_otp_resend_after = human_duration(
+        EMAIL_VERIF_OTP_RESEND_AFTER,
+        get(EMAIL_VERIF_OTP_RESEND_AFTER, Some("20s"))?,
+    )?;
+    if email_verif_otp_resend_after >= email_verif_otp_expiry {
+        return Err(LoadError::Variable {
+            name: EMAIL_VERIF_OTP_RESEND_AFTER,
+            reason: "must be shorter than the OTP expiry",
+        });
+    }
+
+    let email_verif_otp_secret = if smtp_relays.is_empty() {
+        get(EMAIL_VERIF_OTP_SECRET, Some(""))?
+    } else {
+        nonblank(
+            EMAIL_VERIF_OTP_SECRET,
+            get(EMAIL_VERIF_OTP_SECRET, Some(""))?,
+        )?
+    };
+
     Ok(AppEnv {
         logger_format,
         logger_level,
@@ -273,6 +361,11 @@ fn from_sources(
         auth_refresh_ttl,
         auth_bcrypt_cost,
         auth_api_key_cache_ttl,
+        smtp_relays,
+        smtp_from,
+        email_verif_otp_expiry,
+        email_verif_otp_resend_after,
+        email_verif_otp_secret,
         http_addr,
         shutdown_timeout,
         s3_uri,
@@ -411,6 +504,62 @@ fn duration(name: &'static str, value: String) -> Result<Duration, LoadError> {
             reason: "must be a positive integer number of milliseconds",
         })?;
     Ok(Duration::from_millis(millis))
+}
+
+/// Parse a short human duration such as `5m` or `20s`.
+///
+/// The email-verification settings are read by a person tuning a deployment, so
+/// they use the unit the value is naturally written in rather than milliseconds.
+fn human_duration(name: &'static str, value: String) -> Result<Duration, LoadError> {
+    let value = value.trim();
+    let (number, multiplier) = if let Some(number) = value.strip_suffix("ms") {
+        (number, 1_u64)
+    } else if let Some(number) = value.strip_suffix('s') {
+        (number, 1_000)
+    } else if let Some(number) = value.strip_suffix('m') {
+        (number, 60_000)
+    } else if let Some(number) = value.strip_suffix('h') {
+        (number, 3_600_000)
+    } else {
+        return Err(LoadError::Variable {
+            name,
+            reason: "must use a duration such as 30s, 5m, or 1h",
+        });
+    };
+
+    let millis = number
+        .parse::<u64>()
+        .ok()
+        .filter(|number| *number > 0)
+        .and_then(|number| number.checked_mul(multiplier))
+        .ok_or(LoadError::Variable {
+            name,
+            reason: "must be a positive duration such as 30s, 5m, or 1h",
+        })?;
+
+    Ok(Duration::from_millis(millis))
+}
+
+/// A display mailbox, checked before the mailer is built.
+fn mailbox(name: &'static str, value: String) -> Result<String, LoadError> {
+    let value = value.trim();
+    let mut parts = value.split('@');
+    let local = parts.next().unwrap_or_default();
+    let domain = parts.next().unwrap_or_default();
+
+    if local.is_empty()
+        || domain.is_empty()
+        || parts.next().is_some()
+        || value.chars().any(char::is_whitespace)
+        || !domain.contains('.')
+    {
+        return Err(LoadError::Variable {
+            name,
+            reason: "must be an email address such as noreply@example.com",
+        });
+    }
+
+    Ok(value.to_owned())
 }
 
 fn address(name: &'static str, value: String) -> Result<SocketAddr, LoadError> {
@@ -712,6 +861,102 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    fn smtp(values: &mut HashMap<String, String>) {
+        values.extend([
+            (SMTP_SERVER_0.to_owned(), "smtp.example.test".to_owned()),
+            (SMTP_PORT_0.to_owned(), "587".to_owned()),
+            (SMTP_LOGIN_0.to_owned(), "login".to_owned()),
+            (SMTP_PASSWORD_0.to_owned(), "password".to_owned()),
+            (SMTP_FROM.to_owned(), "noreply@example.test".to_owned()),
+            (EMAIL_VERIF_OTP_SECRET.to_owned(), "otp-secret".to_owned()),
+        ]);
+    }
+
+    #[test]
+    fn email_verification_is_optional_and_typed_when_configured() {
+        let env = parse(&base()).expect("default configuration");
+        assert!(!env.email_verification_enabled());
+        assert_eq!(env.email_verif_otp_expiry, Duration::from_secs(300));
+        assert_eq!(env.email_verif_otp_resend_after, Duration::from_secs(20));
+
+        let mut values = base();
+        smtp(&mut values);
+        let env = parse(&values).expect("configured mailer");
+        assert!(env.email_verification_enabled());
+        assert_eq!(env.smtp_relays.len(), 1);
+        assert_eq!(env.smtp_from, "noreply@example.test");
+        assert_eq!(env.email_verif_otp_secret, "otp-secret");
+    }
+
+    #[test]
+    fn an_empty_second_relay_disables_the_fallback() {
+        let mut values = base();
+        smtp(&mut values);
+        values.insert(SMTP_SERVER_1.to_owned(), String::new());
+
+        let env = parse(&values).expect("no fallback");
+        assert_eq!(env.smtp_relays.len(), 1);
+    }
+
+    #[test]
+    fn a_configured_relay_requires_its_secret_and_from_address() {
+        let mut values = base();
+        smtp(&mut values);
+        values.remove(EMAIL_VERIF_OTP_SECRET);
+        assert!(matches!(
+            expect_error(&values),
+            LoadError::Variable {
+                name: EMAIL_VERIF_OTP_SECRET,
+                ..
+            }
+        ));
+
+        let mut values = base();
+        smtp(&mut values);
+        values.insert(SMTP_FROM.to_owned(), "not-an-email".to_owned());
+        assert!(matches!(
+            expect_error(&values),
+            LoadError::Variable {
+                name: SMTP_FROM,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_resend_interval_must_be_shorter_than_the_code_lifetime() {
+        let mut values = base();
+        smtp(&mut values);
+        values.insert(EMAIL_VERIF_OTP_EXPIRY.to_owned(), "20s".to_owned());
+        values.insert(EMAIL_VERIF_OTP_RESEND_AFTER.to_owned(), "20s".to_owned());
+
+        assert!(matches!(
+            expect_error(&values),
+            LoadError::Variable {
+                name: EMAIL_VERIF_OTP_RESEND_AFTER,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn human_durations_accept_seconds_minutes_and_hours() {
+        assert_eq!(
+            human_duration(EMAIL_VERIF_OTP_EXPIRY, "20s".into()).unwrap(),
+            Duration::from_secs(20)
+        );
+        assert_eq!(
+            human_duration(EMAIL_VERIF_OTP_EXPIRY, "5m".into()).unwrap(),
+            Duration::from_secs(300)
+        );
+        assert_eq!(
+            human_duration(EMAIL_VERIF_OTP_EXPIRY, "1h".into()).unwrap(),
+            Duration::from_secs(3_600)
+        );
+        assert!(human_duration(EMAIL_VERIF_OTP_EXPIRY, "0s".into()).is_err());
+        assert!(human_duration(EMAIL_VERIF_OTP_EXPIRY, "five minutes".into()).is_err());
     }
 
     #[test]

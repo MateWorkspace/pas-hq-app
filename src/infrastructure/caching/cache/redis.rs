@@ -20,6 +20,7 @@ pub struct RedisCache {
     individual_ttl: Duration,
     list_ttl: Duration,
     api_key_ttl: Duration,
+    email_verification_ttl: Duration,
     logger: Arc<dyn Logger>,
 }
 
@@ -29,6 +30,7 @@ impl RedisCache {
         individual_ttl: Duration,
         list_ttl: Duration,
         api_key_ttl: Duration,
+        email_verification_ttl: Duration,
         logger: Arc<dyn Logger>,
     ) -> Result<Self, redis::RedisError> {
         let client = redis::Client::open(url)?;
@@ -39,6 +41,7 @@ impl RedisCache {
             individual_ttl,
             list_ttl,
             api_key_ttl,
+            email_verification_ttl,
             logger,
         })
     }
@@ -48,6 +51,7 @@ impl RedisCache {
             CacheKind::Individual => self.individual_ttl,
             CacheKind::List => self.list_ttl,
             CacheKind::ApiKey => self.api_key_ttl,
+            CacheKind::EmailVerification => self.email_verification_ttl,
         };
 
         ttl.as_secs().max(1)

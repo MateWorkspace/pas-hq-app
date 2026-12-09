@@ -18,7 +18,8 @@ What the service does today:
   refresh token pair, plus long-lived API keys (`pas-…`) that resolve to the
   same claims. Roles hold permissions through a grant table. Every
   administrative operation is authorized by a permission check against the
-  caller's role.
+  caller's role. A signed-in account can verify its own email with a short-lived
+  OTP delivered through the configured SMTP relays.
 - **Catalog.** Products, variant dimensions (Color, Storage), the selectable
   values of each dimension, and SKUs — the concrete sellable combination of one
   selection per variant. SKUs are _generated_, never authored: a product's SKU
@@ -94,6 +95,12 @@ Seventeen tables, in dependency order:
 
 - **One default role.** `uq_roles_is_default` is a partial unique index on
   `is_default` `WHERE is_default = TRUE`.
+- **An email challenge is opaque and expiring.** `base_auths` stores the keyed
+  digest of the active OTP, the verification session the submitted code must
+  name, its expiry and sent-at times, and the failed-attempt count. The four
+  challenge columns are either all null or all set. A send replaces the previous
+  challenge; five failures discard it. Changing or clearing the email address
+  resets verification and removes the challenge.
 - **Price scoping.** `NULL location_id` is the global price. Two partial unique
   indexes keep the scopes apart — `sku_id` where the location is null, and
   `(sku_id, location_id)` where it is not. A plain unique index would allow
@@ -264,10 +271,14 @@ and composition builds them in dependency order.
 RepositoryError>>`) and `Pagination`. Every method takes `&AppContext` first,
   then `Option<&'a mut dyn DbExecutor>`, then its arguments. Boxed futures keep
   the traits object-safe so composition can store `Arc<dyn Repository>`.
-- `contracts/utility/` — `Logger`, `Password`, `Token`, `ApiKey`,
+- `contracts/utility/` — `Logger`, `Password`, `Token`, `ApiKey`, `Otp`,
   `AppContextFactory`, and the transactor (`DbExecutor` + `Transactor`).
-- `contracts/caching/` — `Cache` (byte-oriented, async) and `ApiKeyClaimsCache`
-  (typed on `AccessClaims`).
+- `contracts/caching/` — `Cache` (byte-oriented, async), `ApiKeyClaimsCache`
+  (typed on `AccessClaims`), and `EmailVerificationCache` for the active OTP
+  challenge.
+- `contracts/messaging/` — `EmailVerificationMailer`: deliver a verification
+  code through the relay chain. Messaging is its own group because it is an
+  outside service, not a repository or a local utility.
 - `contracts/storage/` — `ObjectStorage`: put, remove, and presign an object,
   taking an `ObjectScope` (`Avatar` or `ProductImage`) so the application names what
   an object is and the adapter resolves the folder. Its own group rather than a
@@ -353,13 +364,14 @@ Logger> }` and implements the contract. Every method follows the same shape:
 **Caching** — `caching/`:
 
 - `cache/moka.rs` and `cache/redis.rs` both implement `Cache`. Moka is
-  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). The three
-  kinds are `Individual`, `List`, and `ApiKey`, each with its own configured
-  lifetime. Cache failures are logged and treated as misses, never as domain
-  errors.
+  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). The four
+  kinds are `Individual`, `List`, `ApiKey`, and `EmailVerification`, each with
+  its own configured lifetime. Cache failures are logged and treated as misses,
+  never as domain errors.
 - `api_key.rs` wraps any `Cache` to store `AccessClaims` under the key digest
-  with `CacheKind::ApiKey`. Entries are removed by exact key, so no namespace is
-  needed.
+  with `CacheKind::ApiKey`. `email_verification.rs` stores the active OTP
+  challenge under the user id with `CacheKind::EmailVerification`. Entries are
+  removed by exact key, so no namespace is needed.
 
 **Utilities** — `utility/`:
 
@@ -396,6 +408,18 @@ use. It mirrors `domain/contracts/validator/`.
   `RegexApiKeyValidator`. Limits live in `validator/shared.rs`. A rejection logs
   once at ERROR with `error_code` and `reason`; valid input never touches the
   logger.
+
+**Messaging** — `messaging/email_verify/smtp.rs`:
+
+- `SmtpEmailVerificationMailer` holds one `lettre` transport per configured
+  relay and the `PASHQ_SMTP_FROM` mailbox. It tries the primary, falls back only
+  when `PASHQ_SMTP_SERVER_1` is non-empty, and gives each attempt a five-second
+  timeout.
+- Port 465 uses implicit TLS; every other port uses STARTTLS. Credentials are
+  per relay and never logged. `DisabledEmailVerificationMailer` reports the
+  capability as unavailable when no primary is configured.
+- The OTP is never logged. Failure metadata names the relay index and a stable
+  error code only.
 
 **Object storage** — `storage/avatar/`:
 
@@ -573,6 +597,8 @@ PUT    /profile/avatar               DELETE /profile/avatar
 GET    /profile/api-keys             POST   /profile/api-keys
 PATCH  /profile/api-keys/{id}        DELETE /profile/api-keys/{id}
 POST   /profile/api-keys/{id}/rotate
+POST   /profile/email/verification
+POST   /profile/email/verification/verify
 
 GET    /roles                        POST   /roles
 PATCH  /roles/{id}                   DELETE /roles/{id}
@@ -630,6 +656,13 @@ without writing.
 owner's display name. Every API-key response carries `user_name`, projected from
 `users` in the same read; `GET /users/{id}/api-keys` and the profile list do not
 take the search term.
+
+`POST /profile/email/verification` sends or resends a six-digit code and returns
+the email, verification session id, `expires_at`, `expires_in_seconds`, and
+`resend_after_seconds`; the client never owns those durations.
+`POST /profile/email/verification/verify` takes `{ session_id, otp }` and answers
+`204`. Five wrong attempts discard the challenge. Changing or clearing the email
+address sets verification back to false and removes any active challenge.
 
 **A site's address and its coordinates are independent.** `locations.address` is one
 free-text column, not street/city/province parts: the formats of the region this ships
@@ -811,6 +844,18 @@ list.
 | `PASHQ_AUTH_REFRESH_TTL_MS`         | `86400000`               | 24 hours                                                            |
 | `PASHQ_AUTH_BCRYPT_COST`            | `12`                     | out-of-range falls back to bcrypt's default                         |
 | `PASHQ_AUTH_API_KEY_CACHE_TTL_MS`   | `60000`                  | how long resolved key claims stay cached                            |
+| `PASHQ_SMTP_SERVER_0`               | —                        | primary relay; empty disables email verification                    |
+| `PASHQ_SMTP_PORT_0`                 | `587`                    | 465 is implicit TLS, every other port is STARTTLS                   |
+| `PASHQ_SMTP_LOGIN_0`                | —                        | required when the relay is configured                               |
+| `PASHQ_SMTP_PASSWORD_0`             | —                        | required when the relay is configured                               |
+| `PASHQ_SMTP_SERVER_1`               | —                        | optional fallback; empty disables it                                |
+| `PASHQ_SMTP_PORT_1`                 | `587`                    | fallback port                                                       |
+| `PASHQ_SMTP_LOGIN_1`                | —                        | required when the fallback is configured                            |
+| `PASHQ_SMTP_PASSWORD_1`             | —                        | required when the fallback is configured                            |
+| `PASHQ_SMTP_FROM`                   | —                        | sender mailbox, required when SMTP is configured                    |
+| `PASHQ_EMAIL_VERIF_OTP_EXPIRY`      | `5m`                     | code lifetime; accepts `ms`, `s`, `m`, `h`                         |
+| `PASHQ_EMAIL_VERIF_OTP_RESEND_AFTER`| `20s`                    | minimum wait before another send                                    |
+| `PASHQ_EMAIL_VERIF_OTP_SECRET`      | —                        | keyed-hash secret, required when SMTP is configured                 |
 | `PASHQ_HTTP_ADDR`                   | `0.0.0.0:8080`           | socket address                                                      |
 | `PASHQ_SHUTDOWN_TIMEOUT_MS`         | `15000`                  | positive milliseconds                                               |
 
@@ -854,7 +899,7 @@ tests/unit/domain/          models, error codes, cache contract,
                             repository and usecase object safety
 tests/unit/infrastructure/  logger, password, token, transactor, validators,
                             cache, app context, repository decorator
-tests/unit/application/     permission guard, api key authentication
+tests/unit/application/     permission guard, api keys, email verification
 tests/unit/presentation/    router behavior, query parsing
 tests/unit/config/          placeholder: config behavior is covered inline
 ```

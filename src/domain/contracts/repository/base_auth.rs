@@ -1,5 +1,7 @@
 use std::fmt;
 
+use chrono::{DateTime, Utc};
+
 use crate::domain::{
     contracts::utility::DbExecutor,
     models::{AppContext, entity::BaseAuth},
@@ -51,6 +53,41 @@ pub trait BaseAuthRepository: Send + Sync {
         changes: UpdateArgs,
     ) -> RepositoryFuture<'a, BaseAuth>;
 
+    /// Store a fresh verification challenge, replacing any previous one.
+    fn set_email_otp<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+        input: SetEmailOtpArgs,
+    ) -> RepositoryFuture<'a, BaseAuth>;
+
+    /// Increment the failed-attempt count and return the new value.
+    fn record_email_otp_failure<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+    ) -> RepositoryFuture<'a, i32>;
+
+    /// Discard the active challenge without changing the verified flag.
+    fn clear_email_otp<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, BaseAuth>;
+
+    /// Mark the email verified and discard the challenge in one write.
+    fn mark_email_verified<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, BaseAuth>;
+
     fn delete<'a>(
         &'a self,
         context: &'a AppContext,
@@ -75,6 +112,27 @@ pub struct CreateArgs {
 /// "leave it" and "clear it". The `clear_` flags carry the second meaning, the same
 /// way `clear_suspended_until` does on a user: an absent value and an emptied field
 /// are different requests.
+#[derive(Clone, Eq, PartialEq)]
+pub struct SetEmailOtpArgs {
+    pub hashed_code: String,
+    pub session_id: String,
+    pub expires_at: DateTime<Utc>,
+    pub sent_at: DateTime<Utc>,
+    pub updated_by: Option<i64>,
+}
+
+impl fmt::Debug for SetEmailOtpArgs {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SetEmailOtpArgs")
+            .field("session_id", &self.session_id)
+            .field("expires_at", &self.expires_at)
+            .field("sent_at", &self.sent_at)
+            .field("updated_by", &self.updated_by)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Eq, PartialEq)]
 pub struct UpdateArgs {
     pub username: Option<String>,

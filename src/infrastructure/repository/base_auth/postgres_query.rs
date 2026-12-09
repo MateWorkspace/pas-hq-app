@@ -1,8 +1,8 @@
 use sqlx::{Postgres, QueryBuilder};
 
-use crate::domain::contracts::repository::base_auth::{CreateArgs, UpdateArgs};
+use crate::domain::contracts::repository::base_auth::{CreateArgs, SetEmailOtpArgs, UpdateArgs};
 
-const COLUMNS: &str = "id, user_id, username, password_hash, email, phone, is_email_verified, is_phone_verified, created_at, updated_at, created_by, updated_by";
+const COLUMNS: &str = "id, user_id, username, password_hash, email, phone, is_email_verified, is_phone_verified, email_otp_hash, email_otp_session_id, email_otp_expires_at, email_otp_sent_at, email_otp_attempts, created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {
     let mut query = QueryBuilder::new("SELECT ");
@@ -98,6 +98,63 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
             .push_bind_unseparated(input.updated_by);
     }
     query
+        .push(" WHERE id = ")
+        .push_bind(id)
+        .push(" RETURNING ")
+        .push(COLUMNS);
+    query
+}
+
+pub(super) fn set_email_otp(id: i64, input: &SetEmailOtpArgs) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("UPDATE base_auths SET email_otp_hash = ");
+    query
+        .push_bind(input.hashed_code.clone())
+        .push(", email_otp_session_id = ")
+        .push_bind(input.session_id.clone())
+        .push(", email_otp_expires_at = ")
+        .push_bind(input.expires_at)
+        .push(", email_otp_sent_at = ")
+        .push_bind(input.sent_at)
+        .push(", email_otp_attempts = 0, updated_at = NOW(), updated_by = ")
+        .push_bind(input.updated_by)
+        .push(" WHERE id = ")
+        .push_bind(id)
+        .push(" RETURNING ")
+        .push(COLUMNS);
+    query
+}
+
+pub(super) fn record_email_otp_failure(id: i64) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new(
+        "UPDATE base_auths SET email_otp_attempts = email_otp_attempts + 1, updated_at = NOW() WHERE id = ",
+    );
+    query.push_bind(id).push(" RETURNING email_otp_attempts");
+    query
+}
+
+pub(super) fn clear_email_otp(id: i64, updated_by: Option<i64>) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new(
+        "UPDATE base_auths SET email_otp_hash = NULL, email_otp_session_id = NULL, \
+         email_otp_expires_at = NULL, email_otp_sent_at = NULL, email_otp_attempts = 0, \
+         updated_at = NOW(), updated_by = ",
+    );
+    query
+        .push_bind(updated_by)
+        .push(" WHERE id = ")
+        .push_bind(id)
+        .push(" RETURNING ")
+        .push(COLUMNS);
+    query
+}
+
+pub(super) fn mark_email_verified(id: i64, updated_by: Option<i64>) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new(
+        "UPDATE base_auths SET is_email_verified = TRUE, email_otp_hash = NULL, \
+         email_otp_session_id = NULL, email_otp_expires_at = NULL, email_otp_sent_at = NULL, \
+         email_otp_attempts = 0, updated_at = NOW(), updated_by = ",
+    );
+    query
+        .push_bind(updated_by)
         .push(" WHERE id = ")
         .push_bind(id)
         .push(" RETURNING ")

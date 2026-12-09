@@ -11,7 +11,10 @@ use crate::{
         inventory::StockManagement,
         location::LocationManagement,
         misc::{AppContextCreator, RolePermissionGuard},
-        profile::{AccountManagement, AvatarManagement, OwnApiKeyManagement, PasswordChange},
+        profile::{
+            AccountManagement, AvatarManagement, EmailVerificationManagement, OwnApiKeyManagement,
+            PasswordChange,
+        },
     },
     domain::{
         contracts::utility::{ApiKey, Logger, Password, Token},
@@ -27,7 +30,10 @@ use crate::{
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
             misc::CreateAppContext,
-            profile::{ChangePassword, ManageAccount, ManageAvatar, ManageOwnApiKey},
+            profile::{
+                ChangePassword, ManageAccount, ManageAvatar, ManageEmailVerification,
+                ManageOwnApiKey,
+            },
             shared::PermissionGuard,
         },
     },
@@ -54,6 +60,7 @@ pub struct Application {
     pub manage_avatar: Arc<dyn ManageAvatar>,
     pub change_password: Arc<dyn ChangePassword>,
     pub manage_own_api_key: Arc<dyn ManageOwnApiKey>,
+    pub manage_email_verification: Arc<dyn ManageEmailVerification>,
 
     pub manage_product: Arc<dyn ManageProduct>,
     pub manage_variant: Arc<dyn ManageVariant>,
@@ -158,11 +165,24 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         infrastructure.base_auths.clone(),
         infrastructure.api_keys.clone(),
         infrastructure.api_key_cache.clone(),
+        infrastructure.email_verification_cache.clone(),
         infrastructure.object_storage.clone(),
         infrastructure.user_validator.clone(),
         infrastructure.auth_validator.clone(),
         logger.clone(),
     ));
+
+    let manage_email_verification: Arc<dyn ManageEmailVerification> =
+        Arc::new(EmailVerificationManagement::new(
+            infrastructure.base_auths.clone(),
+            infrastructure.email_verification_mailer.clone(),
+            infrastructure.otp.clone(),
+            infrastructure.email_verification_cache.clone(),
+            infrastructure.email_verification_validator.clone(),
+            logger.clone(),
+            env.email_verif_otp_expiry,
+            env.email_verif_otp_resend_after,
+        ));
 
     let change_password: Arc<dyn ChangePassword> = Arc::new(PasswordChange::new(
         infrastructure.base_auths.clone(),
@@ -284,6 +304,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         manage_avatar,
         change_password,
         manage_own_api_key,
+        manage_email_verification,
         manage_product,
         manage_variant,
         manage_variant_selection,

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::domain::{
     contracts::{
-        caching::ApiKeyClaimsCache,
+        caching::{ApiKeyClaimsCache, EmailVerificationCache},
         repository::{
             api_key::ApiKeyRepository,
             base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
@@ -33,6 +33,7 @@ pub struct AccountManagement {
     base_auths: Arc<dyn BaseAuthRepository>,
     api_keys: Arc<dyn ApiKeyRepository>,
     api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+    email_verification_cache: Arc<dyn EmailVerificationCache>,
     storage: Arc<dyn ObjectStorage>,
     validator: Arc<dyn UserValidator>,
     auth_validator: Arc<dyn AuthValidator>,
@@ -46,6 +47,7 @@ impl AccountManagement {
         base_auths: Arc<dyn BaseAuthRepository>,
         api_keys: Arc<dyn ApiKeyRepository>,
         api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+        email_verification_cache: Arc<dyn EmailVerificationCache>,
         storage: Arc<dyn ObjectStorage>,
         validator: Arc<dyn UserValidator>,
         auth_validator: Arc<dyn AuthValidator>,
@@ -56,6 +58,7 @@ impl AccountManagement {
             base_auths,
             api_keys,
             api_key_cache,
+            email_verification_cache,
             storage,
             validator,
             auth_validator,
@@ -280,12 +283,21 @@ impl ManageAccount for AccountManagement {
                     }
                 };
 
+                // A new or cleared address starts unverified; saving the same
+                // address keeps the existing verification.
+                let email_changed = match &input.email {
+                    None => false,
+                    Some(value) if value.is_empty() => auth.email.is_some(),
+                    Some(value) => auth.email.as_deref() != Some(value.as_str()),
+                };
+                let auth_id = auth.id;
+
                 match self
                     .base_auths
                     .update(
                         context,
                         None,
-                        auth.id,
+                        auth_id,
                         BaseAuthUpdateArgs {
                             username: input.username,
                             password_hash: None,
@@ -293,7 +305,7 @@ impl ManageAccount for AccountManagement {
                             phone: input.phone.clone().filter(|value| !value.is_empty()),
                             clear_email: clears(&input.email),
                             clear_phone: clears(&input.phone),
-                            is_email_verified: None,
+                            is_email_verified: email_changed.then_some(false),
                             is_phone_verified: None,
                             updated_by: Some(user_id),
                         },
@@ -309,6 +321,21 @@ impl ManageAccount for AccountManagement {
                         );
                         return Err(UsecaseError::Repository(error));
                     }
+                }
+
+                if email_changed {
+                    if let Err(error) = self
+                        .base_auths
+                        .clear_email_otp(context, None, auth_id, Some(user_id))
+                        .await
+                    {
+                        self.log_repository_error(
+                            context,
+                            "application/profile/account/update",
+                            &error,
+                        );
+                    }
+                    self.email_verification_cache.remove(context, user_id).await;
                 }
             }
 

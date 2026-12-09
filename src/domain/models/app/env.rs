@@ -47,6 +47,17 @@ impl fmt::Display for ParseCacheBackendError {
 
 impl Error for ParseCacheBackendError {}
 
+/// One authenticated SMTP relay.
+///
+/// Deliberately has no `Debug`: the password must never reach a log line.
+#[derive(Clone, Eq, PartialEq)]
+pub struct SmtpRelay {
+    pub server: String,
+    pub port: u16,
+    pub login: String,
+    pub password: String,
+}
+
 /// Runtime configuration shared by composition and infrastructure.
 ///
 /// Secrets are intentionally excluded from `Debug`; do not derive it on this type.
@@ -76,6 +87,13 @@ pub struct AppEnv {
     pub auth_bcrypt_cost: u32,
     pub auth_api_key_cache_ttl: Duration,
 
+    /// Configured relays in fallback order. Empty when mail is not configured.
+    pub smtp_relays: Vec<SmtpRelay>,
+    pub smtp_from: String,
+    pub email_verif_otp_expiry: Duration,
+    pub email_verif_otp_resend_after: Duration,
+    pub email_verif_otp_secret: String,
+
     pub http_addr: SocketAddr,
     pub shutdown_timeout: Duration,
 
@@ -95,5 +113,10 @@ impl AppEnv {
     /// True when object storage was configured, which enables avatars and images.
     pub fn s3_enabled(&self) -> bool {
         !self.s3_uri.is_empty()
+    }
+
+    /// True when at least one SMTP relay is configured, which enables email verification.
+    pub fn email_verification_enabled(&self) -> bool {
+        !self.smtp_relays.is_empty()
     }
 }

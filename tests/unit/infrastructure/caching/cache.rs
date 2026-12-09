@@ -15,6 +15,7 @@ async fn moka_cache_stores_overwrites_and_removes_values() {
         Duration::from_secs(60),
         Duration::from_secs(5),
         Duration::from_secs(30),
+        Duration::from_secs(300),
     );
     let context = AppContext::default();
 

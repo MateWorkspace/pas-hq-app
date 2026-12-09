@@ -5,7 +5,7 @@ pub mod error;
 pub mod logger;
 pub mod storage;
 
-pub use app::{AppContext, AppEnv, AppInfo, CacheBackend};
+pub use app::{AppContext, AppEnv, AppInfo, CacheBackend, SmtpRelay};
 pub use currency::{CURRENCIES, Currency};
 pub use entity::{
     AccessClaims, ApiKey, BaseAuth, Inventory, Location, LocationKind, MovementReason, Permission,
@@ -13,6 +13,6 @@ pub use entity::{
     ProductVariantSelection, RefreshClaims, Role, RolePermission, StockMovement, User,
 };
 pub use error::{
-    ApiKeyError, PasswordError, RepositoryError, StorageError, TokenError, UsecaseError,
-    ValidatorError,
+    ApiKeyError, EmailVerificationError, PasswordError, RepositoryError, StorageError, TokenError,
+    UsecaseError, ValidatorError,
 };

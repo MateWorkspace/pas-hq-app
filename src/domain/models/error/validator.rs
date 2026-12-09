@@ -49,6 +49,8 @@ pub enum ValidatorError {
     ApiKeyNameInvalid,
     ApiKeyDescriptionTooLong,
 
+    EmailOtpFormatInvalid,
+
     ProductBrandInvalid,
     ProductModelInvalid,
     ProductManufacturerInvalid,
@@ -99,6 +101,7 @@ impl ValidatorError {
             Self::ApiKeyNameTooLong => "API_KEY_NAME_TOO_LONG",
             Self::ApiKeyNameInvalid => "API_KEY_NAME_INVALID",
             Self::ApiKeyDescriptionTooLong => "API_KEY_DESCRIPTION_TOO_LONG",
+            Self::EmailOtpFormatInvalid => "EMAIL_OTP_FORMAT_INVALID",
             Self::ProductBrandInvalid => "PRODUCT_BRAND_INVALID",
             Self::ProductModelInvalid => "PRODUCT_MODEL_INVALID",
             Self::ProductManufacturerInvalid => "PRODUCT_MANUFACTURER_INVALID",
@@ -151,6 +154,7 @@ impl fmt::Display for ValidatorError {
             Self::ApiKeyNameTooLong => "api key name is too long",
             Self::ApiKeyNameInvalid => "api key name is invalid",
             Self::ApiKeyDescriptionTooLong => "api key description is too long",
+            Self::EmailOtpFormatInvalid => "email verification code must be six digits",
             Self::ProductBrandInvalid => "product brand is invalid",
             Self::ProductModelInvalid => "product model is invalid",
             Self::ProductManufacturerInvalid => "product manufacturer is invalid",

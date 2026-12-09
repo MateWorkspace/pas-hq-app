@@ -1,4 +1,5 @@
 mod api_key;
+mod email_verification;
 mod password;
 mod repository;
 mod storage;
@@ -7,6 +8,7 @@ mod usecase;
 mod validator;
 
 pub use api_key::ApiKeyError;
+pub use email_verification::EmailVerificationError;
 pub use password::PasswordError;
 pub use repository::RepositoryError;
 pub use storage::StorageError;

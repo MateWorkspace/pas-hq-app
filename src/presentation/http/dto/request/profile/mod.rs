@@ -1,6 +1,8 @@
 use serde::Deserialize;
 
-use crate::domain::usecases::profile::{account::UpdateAccount, password::ChangePasswordInput};
+use crate::domain::usecases::profile::{
+    account::UpdateAccount, email_verify::VerifyEmail, password::ChangePasswordInput,
+};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,6 +46,22 @@ impl From<ChangePasswordRequest> for ChangePasswordInput {
         Self {
             current_password: value.current_password,
             new_password: value.new_password,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerifyEmailRequest {
+    pub session_id: String,
+    pub otp: String,
+}
+
+impl From<VerifyEmailRequest> for VerifyEmail {
+    fn from(value: VerifyEmailRequest) -> Self {
+        Self {
+            session_id: value.session_id,
+            otp: value.otp,
         }
     }
 }

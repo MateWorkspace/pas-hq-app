@@ -5,7 +5,8 @@ use sqlx::PgPool;
 use crate::{
     domain::{
         contracts::{
-            caching::{ApiKeyClaimsCache, ImageCountCache},
+            caching::{ApiKeyClaimsCache, EmailVerificationCache, ImageCountCache},
+            messaging::EmailVerificationMailer,
             repository::{
                 ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
                 PermissionRepository, PriceRepository, ProductImageRepository, ProductRepository,
@@ -14,15 +15,16 @@ use crate::{
                 StockMovementRepository, UserRepository,
             },
             storage::ObjectStorage,
+            utility::Otp,
             validator::{
-                ApiKeyValidator, AuthValidator, LocationValidator, ProductValidator, RoleValidator,
-                UserValidator,
+                ApiKeyValidator, AuthValidator, EmailVerificationValidator, LocationValidator,
+                ProductValidator, RoleValidator, UserValidator,
             },
         },
         models::AppEnv,
     },
     infrastructure::{
-        caching::{CachedApiKeyClaims, CachedImageCount},
+        caching::{CachedApiKeyClaims, CachedEmailVerification, CachedImageCount},
         repository::{
             CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
             PostgresLocation, PostgresPermission, PostgresPrice, PostgresProduct,
@@ -31,9 +33,10 @@ use crate::{
             PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
         storage::{DisabledObjectStorage, S3ObjectStorage},
+        utility::HmacSha256Otp,
         validator::{
-            RegexApiKeyValidator, RegexAuthValidator, RegexLocationValidator,
-            RegexProductValidator, RegexRoleValidator, RegexUserValidator,
+            RegexApiKeyValidator, RegexAuthValidator, RegexEmailVerificationValidator,
+            RegexLocationValidator, RegexProductValidator, RegexRoleValidator, RegexUserValidator,
         },
     },
 };
@@ -45,7 +48,11 @@ pub struct Infrastructure {
     pub pool: PgPool,
     pub permission_guard_cache: Arc<dyn RolePermissionRepository>,
     pub api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+    pub email_verification_cache: Arc<dyn EmailVerificationCache>,
     pub image_count_cache: Arc<dyn ImageCountCache>,
+
+    pub email_verification_mailer: Arc<dyn EmailVerificationMailer>,
+    pub otp: Arc<dyn Otp>,
 
     pub roles: Arc<dyn RoleRepository>,
     pub permissions: Arc<dyn PermissionRepository>,
@@ -67,6 +74,7 @@ pub struct Infrastructure {
 
     pub api_key_validator: Arc<dyn ApiKeyValidator>,
     pub auth_validator: Arc<dyn AuthValidator>,
+    pub email_verification_validator: Arc<dyn EmailVerificationValidator>,
     pub location_validator: Arc<dyn LocationValidator>,
     pub product_validator: Arc<dyn ProductValidator>,
     pub role_validator: Arc<dyn RoleValidator>,
@@ -101,10 +109,14 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let image_count_cache: Arc<dyn ImageCountCache> =
         Arc::new(CachedImageCount::new(cache.clone(), logger.clone()));
     let api_key_cache: Arc<dyn ApiKeyClaimsCache> = Arc::new(CachedApiKeyClaims::new(
-        cache,
+        cache.clone(),
         logger.clone(),
         env.auth_api_key_cache_ttl,
     ));
+    let email_verification_cache: Arc<dyn EmailVerificationCache> = Arc::new(
+        CachedEmailVerification::new(cache, logger.clone(), env.email_verif_otp_expiry),
+    );
+    let otp: Arc<dyn Otp> = Arc::new(HmacSha256Otp::new(env.email_verif_otp_secret.clone()));
 
     // Catalog
     let products: Arc<dyn ProductRepository> =
@@ -141,7 +153,10 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         pool,
         permission_guard_cache: role_permissions,
         api_key_cache,
+        email_verification_cache,
         image_count_cache,
+        email_verification_mailer: drivers.email_verification_mailer.clone(),
+        otp,
         roles,
         permissions,
         users,
@@ -160,6 +175,9 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         locations,
         api_key_validator: Arc::new(RegexApiKeyValidator::new(logger.clone())),
         auth_validator: Arc::new(RegexAuthValidator::new(logger.clone())),
+        email_verification_validator: Arc::new(RegexEmailVerificationValidator::new(
+            logger.clone(),
+        )),
         location_validator: Arc::new(RegexLocationValidator::new(logger.clone())),
         product_validator: Arc::new(RegexProductValidator::new(logger.clone())),
         role_validator: Arc::new(RegexRoleValidator::new(logger.clone())),

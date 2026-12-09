@@ -9,12 +9,12 @@ use sqlx::{
 
 use crate::{
     domain::{
-        contracts::caching::Cache,
-        contracts::utility::Logger,
+        contracts::{caching::Cache, messaging::EmailVerificationMailer, utility::Logger},
         models::{AppContext, AppEnv, CacheBackend, logger::Meta},
     },
     infrastructure::{
         caching::{MokaCache, RedisCache},
+        messaging,
         utility::logger::WriterLogger,
     },
 };
@@ -27,6 +27,7 @@ pub struct Drivers {
     pub pool: PgPool,
     pub cache: Arc<dyn Cache>,
     pub object_storage: Option<ObjectStorageClient>,
+    pub email_verification_mailer: Arc<dyn EmailVerificationMailer>,
 }
 
 /// The two endpoints object storage needs, resolved by the driver.
@@ -49,12 +50,15 @@ pub async fn build(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Drivers, Dri
     let pool = connect(env, logger.clone()).await?;
     let cache = cache(env, logger.clone()).await?;
     let object_storage = object_storage(env, logger.clone()).await?;
+    let email_verification_mailer =
+        messaging::build(env, logger.clone()).map_err(DriverError::Mailer)?;
 
     Ok(Drivers {
         logger,
         pool,
         cache,
         object_storage,
+        email_verification_mailer,
     })
 }
 
@@ -106,6 +110,7 @@ async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, 
             env.cache_individual_ttl,
             env.cache_list_ttl,
             env.auth_api_key_cache_ttl,
+            env.email_verif_otp_expiry,
         ))),
         CacheBackend::Redis => Ok(Arc::new(
             RedisCache::new(
@@ -113,6 +118,7 @@ async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, 
                 env.cache_individual_ttl,
                 env.cache_list_ttl,
                 env.auth_api_key_cache_ttl,
+                env.email_verif_otp_expiry,
                 logger,
             )
             .await
@@ -171,6 +177,7 @@ pub enum DriverError {
     Database(driver_database_utils::DatabaseError),
     Cache(redis::RedisError),
     ObjectStorage(driver_bucket_utils::BucketError),
+    Mailer(messaging::MailerBuildError),
 }
 
 impl From<driver_database_utils::DatabaseError> for DriverError {
@@ -192,6 +199,7 @@ impl fmt::Display for DriverError {
             Self::Database(error) => error.fmt(formatter),
             Self::Cache(_) => formatter.write_str("could not initialize the Redis cache"),
             Self::ObjectStorage(error) => error.fmt(formatter),
+            Self::Mailer(error) => error.fmt(formatter),
         }
     }
 }
@@ -203,6 +211,7 @@ impl Error for DriverError {
             Self::Database(source) => Some(source),
             Self::Cache(source) => Some(source),
             Self::ObjectStorage(source) => Some(source),
+            Self::Mailer(source) => Some(source),
         }
     }
 }

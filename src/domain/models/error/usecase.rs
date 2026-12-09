@@ -3,7 +3,8 @@ use std::{error::Error as StdError, fmt};
 use crate::domain::contracts::caching::ImageScope;
 
 use super::{
-    ApiKeyError, PasswordError, RepositoryError, StorageError, TokenError, ValidatorError,
+    ApiKeyError, EmailVerificationError, PasswordError, RepositoryError, StorageError, TokenError,
+    ValidatorError,
 };
 
 /// Application failures preserve the classification of the capability that failed.
@@ -14,6 +15,7 @@ pub enum UsecaseError {
     Password(PasswordError),
     Token(TokenError),
     ApiKey(ApiKeyError),
+    EmailVerification(EmailVerificationError),
     Storage(StorageError),
     Forbidden,
     Unauthorized,
@@ -53,6 +55,7 @@ impl UsecaseError {
             Self::Password(error) => error.code(),
             Self::Token(error) => error.code(),
             Self::ApiKey(error) => error.code(),
+            Self::EmailVerification(error) => error.code(),
             Self::Storage(error) => error.code(),
             Self::Forbidden => "FORBIDDEN",
             Self::Unauthorized => "UNAUTHORIZED",
@@ -73,6 +76,7 @@ impl fmt::Display for UsecaseError {
             Self::Password(error) => error.fmt(formatter),
             Self::Token(error) => error.fmt(formatter),
             Self::ApiKey(error) => error.fmt(formatter),
+            Self::EmailVerification(error) => error.fmt(formatter),
             Self::Storage(error) => error.fmt(formatter),
             Self::Forbidden => formatter.write_str("permission is required for this operation"),
             Self::Unauthorized => formatter.write_str("the request is not authenticated"),
@@ -106,6 +110,7 @@ impl StdError for UsecaseError {
             Self::Password(error) => Some(error),
             Self::Token(error) => Some(error),
             Self::ApiKey(error) => Some(error),
+            Self::EmailVerification(error) => Some(error),
             Self::VariantHasNoSelections
             | Self::SkuDeletionRefused { .. }
             | Self::ImageLimitReached { .. }
@@ -144,6 +149,12 @@ impl From<TokenError> for UsecaseError {
 impl From<ApiKeyError> for UsecaseError {
     fn from(error: ApiKeyError) -> Self {
         Self::ApiKey(error)
+    }
+}
+
+impl From<EmailVerificationError> for UsecaseError {
+    fn from(error: EmailVerificationError) -> Self {
+        Self::EmailVerification(error)
     }
 }
 

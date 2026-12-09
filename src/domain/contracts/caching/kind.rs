@@ -5,4 +5,6 @@ pub enum CacheKind {
     List,
     /// Resolved API-key claims, which have their own configured lifetime.
     ApiKey,
+    /// Active email-verification challenges, bounded by the OTP expiry.
+    EmailVerification,
 }

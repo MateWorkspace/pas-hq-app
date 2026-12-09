@@ -17,6 +17,7 @@ struct EntryExpiry {
     individual: Duration,
     list: Duration,
     api_key: Duration,
+    email_verification: Duration,
 }
 
 impl EntryExpiry {
@@ -25,6 +26,7 @@ impl EntryExpiry {
             CacheKind::Individual => self.individual,
             CacheKind::List => self.list,
             CacheKind::ApiKey => self.api_key,
+            CacheKind::EmailVerification => self.email_verification,
         }
     }
 }
@@ -65,6 +67,7 @@ impl MokaCache {
         individual_ttl: Duration,
         list_ttl: Duration,
         api_key_ttl: Duration,
+        email_verification_ttl: Duration,
     ) -> Self {
         let entries = Moka::builder()
             .max_capacity(max_capacity)
@@ -72,6 +75,7 @@ impl MokaCache {
                 individual: individual_ttl,
                 list: list_ttl,
                 api_key: api_key_ttl,
+                email_verification: email_verification_ttl,
             })
             .build();
 
@@ -119,6 +123,7 @@ mod tests {
             individual: Duration::from_secs(60),
             list: Duration::from_secs(5),
             api_key: Duration::from_secs(30),
+            email_verification: Duration::from_secs(300),
         };
         let individual = CacheEntry {
             kind: CacheKind::Individual,
@@ -131,6 +136,10 @@ mod tests {
         let api_key = CacheEntry {
             kind: CacheKind::ApiKey,
             value: vec![1_u8, 2, 3],
+        };
+        let email_verification = CacheEntry {
+            kind: CacheKind::EmailVerification,
+            value: vec![4_u8, 5],
         };
         let now = Instant::now();
         let key = "key".to_owned();
@@ -146,6 +155,10 @@ mod tests {
         assert_eq!(
             expiry.expire_after_create(&key, &api_key, now),
             Some(Duration::from_secs(30))
+        );
+        assert_eq!(
+            expiry.expire_after_create(&key, &email_verification, now),
+            Some(Duration::from_secs(300))
         );
     }
 }

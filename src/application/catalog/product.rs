@@ -219,55 +219,6 @@ impl ManageProduct for ProductManagement {
             }
 
             /*
-             * The currency only changes while the product is unpriced.
-             *
-             * A price row is an amount and no currency, so the product's code is the
-             * only thing that says what the amount means. Changing it after a price
-             * exists would silently reinterpret the money rather than convert it. The
-             * edit form shows the field as read-only once a price exists; this is the
-             * authority behind that, for any other caller.
-             */
-            let currency = match &input.currency {
-                Some(value) => {
-                    let value = value.trim().to_uppercase();
-                    if let Err(error) = self.validator.currency(context, &value) {
-                        self.log_validation_error(
-                            context,
-                            "application/catalog/product/update",
-                            &error,
-                        );
-                        return Err(UsecaseError::Validation(error));
-                    }
-                    let existing = match self.products.find_by_id(context, None, input.id).await {
-                        Ok(found) => found,
-                        Err(error) => {
-                            self.log_repository_error(
-                                context,
-                                "application/catalog/product/update",
-                                &error,
-                            );
-                            return Err(UsecaseError::Repository(error));
-                        }
-                    };
-                    if let Some(existing) = existing
-                        && existing.currency != value
-                        && existing.has_prices
-                    {
-                        self.log_validation_error(
-                            context,
-                            "application/catalog/product/update",
-                            &ValidatorError::ProductCurrencyLocked,
-                        );
-                        return Err(UsecaseError::Validation(
-                            ValidatorError::ProductCurrencyLocked,
-                        ));
-                    }
-                    Some(value)
-                }
-                None => None,
-            };
-
-            /*
              * A sent code is validated; an unsent one stays untouched.
              *
              * An empty string no longer clears it: the column is required, so a
@@ -308,7 +259,6 @@ impl ManageProduct for ProductManagement {
                         description: input.description,
                         code,
                         set_code: input.set_code,
-                        currency,
                         updated_by: context.actor_id(),
                     },
                 )

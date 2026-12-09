@@ -5,7 +5,8 @@ use crate::{
         access::{ApiKeyManagement, PermissionManagement, RoleManagement, UserManagement},
         auth::{ApiKeyAuthentication, SessionUsecase},
         catalog::{
-            ImageManagement, PriceManagement, ProductManagement, SkuManagement, VariantManagement,
+            CurrencyManagement, ImageManagement, PriceManagement, ProductCurrencyConversion,
+            ProductManagement, SkuManagement, VariantManagement,
         },
         inventory::StockManagement,
         location::LocationManagement,
@@ -19,8 +20,9 @@ use crate::{
             access::{ManageApiKey, ManagePermission, ManageRole, ManageUser},
             auth::{ApiKeyAuth, Session},
             catalog::{
-                ManagePrice, ManageProduct, ManageProductImage, ManageSku, ManageSkuImage,
-                ManageVariant, ManageVariantSelection, RegenerateProductSkus,
+                ChangeProductCurrency, ManageCurrency, ManagePrice, ManageProduct,
+                ManageProductImage, ManageSku, ManageSkuImage, ManageVariant,
+                ManageVariantSelection, RegenerateProductSkus,
             },
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
@@ -30,7 +32,8 @@ use crate::{
         },
     },
     infrastructure::utility::{
-        BcryptPassword, JwtToken, PgTransactor, Sha256ApiKey, UuidAppContextFactory,
+        BcryptPassword, HttpExchangeRateProvider, JwtToken, PgTransactor, Sha256ApiKey,
+        UuidAppContextFactory,
     },
 };
 
@@ -60,6 +63,8 @@ pub struct Application {
     pub manage_sku_image: Arc<dyn ManageSkuImage>,
     pub regenerate_product_skus: Arc<dyn RegenerateProductSkus>,
     pub manage_price: Arc<dyn ManagePrice>,
+    pub manage_currency: Arc<dyn ManageCurrency>,
+    pub change_product_currency: Arc<dyn ChangeProductCurrency>,
 
     pub get_stock: Arc<dyn GetStock>,
     pub adjust_stock: Arc<dyn AdjustStock>,
@@ -230,6 +235,21 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         logger.clone(),
     ));
 
+    let exchange_rates = Arc::new(HttpExchangeRateProvider::new(logger.clone()));
+    let manage_currency: Arc<dyn ManageCurrency> = Arc::new(CurrencyManagement::new(
+        exchange_rates.clone(),
+        logger.clone(),
+    ));
+    let change_product_currency: Arc<dyn ChangeProductCurrency> =
+        Arc::new(ProductCurrencyConversion::new(
+            infrastructure.products.clone(),
+            infrastructure.prices.clone(),
+            exchange_rates,
+            transactor.clone(),
+            permission_guard.clone(),
+            logger.clone(),
+        ));
+
     let stock = Arc::new(StockManagement::new(
         infrastructure.inventories.clone(),
         infrastructure.movements.clone(),
@@ -270,6 +290,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         manage_sku_image,
         regenerate_product_skus,
         manage_price,
+        manage_currency,
+        change_product_currency,
         get_stock,
         adjust_stock,
         list_stock,

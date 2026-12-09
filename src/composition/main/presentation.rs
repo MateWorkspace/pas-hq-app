@@ -37,6 +37,8 @@ pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
                 manage_sku_image: application.manage_sku_image.clone(),
                 regenerate_product_skus: application.regenerate_product_skus.clone(),
                 manage_price: application.manage_price.clone(),
+                manage_currency: application.manage_currency.clone(),
+                change_product_currency: application.change_product_currency.clone(),
                 get_stock: application.get_stock.clone(),
                 adjust_stock: application.adjust_stock.clone(),
                 list_stock: application.list_stock.clone(),

@@ -1,9 +1,14 @@
 use serde::Serialize;
 
-use crate::domain::models::entity::{
-    Price, Product, ProductSku, ProductVariant, ProductVariantSelection,
+use crate::domain::{
+    contracts::utility::ExchangeRate,
+    models::{
+        Currency,
+        entity::{Price, Product, ProductSku, ProductVariant, ProductVariantSelection},
+    },
+    usecases::catalog::currency::{CurrencyChange, CurrencyConversion},
+    usecases::catalog::sku::SkuRegenerationPlan,
 };
-use crate::domain::usecases::catalog::sku::SkuRegenerationPlan;
 
 use super::{model::AuditResponse, page::PageResponse};
 
@@ -16,7 +21,7 @@ pub struct ProductResponse {
     pub description: String,
     pub code: Option<String>,
     pub currency: String,
-    /// Whether any price exists for this product, which locks its currency.
+    /// Whether any price exists, so a currency change would need conversion.
     pub has_prices: bool,
     /// Presigned URL of the position-0 image, or `None` when there is no cover.
     /// Only the list and the detail read it; it is filled by the handler.
@@ -181,5 +186,76 @@ pub(crate) fn image(value: crate::domain::usecases::catalog::image::ImageView) -
         url: value.url,
         alt_text: value.alt_text,
         position: value.position,
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CurrencyResponse {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub symbol: &'static str,
+    pub minor_units: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ExchangeRateResponse {
+    pub from: String,
+    pub to: String,
+    /// Exact decimal rendered as text.
+    pub rate: String,
+    pub date: String,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CurrencyChangeResponse {
+    pub product: ProductResponse,
+    pub conversion: Option<ConversionResponse>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ConversionResponse {
+    pub from: String,
+    pub to: String,
+    pub rate: String,
+    pub date: String,
+    pub source: String,
+    pub prices: u64,
+}
+
+pub(crate) fn currency(value: Currency) -> CurrencyResponse {
+    CurrencyResponse {
+        code: value.code,
+        name: value.name,
+        symbol: value.symbol,
+        minor_units: value.minor_units,
+    }
+}
+
+pub(crate) fn exchange_rate(value: ExchangeRate) -> ExchangeRateResponse {
+    ExchangeRateResponse {
+        from: value.from,
+        to: value.to,
+        rate: value.rate.to_string(),
+        date: value.date.to_string(),
+        source: value.source,
+    }
+}
+
+pub(crate) fn currency_change(value: CurrencyChange) -> CurrencyChangeResponse {
+    CurrencyChangeResponse {
+        product: product(value.product),
+        conversion: value.conversion.map(conversion),
+    }
+}
+
+fn conversion(value: CurrencyConversion) -> ConversionResponse {
+    ConversionResponse {
+        from: value.from,
+        to: value.to,
+        rate: value.rate.to_string(),
+        date: value.date.to_string(),
+        source: value.source,
+        prices: value.prices,
     }
 }

@@ -8,24 +8,34 @@ use axum::{
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::get,
+    routing::{get, patch},
 };
 
 use crate::presentation::http::{
     Dependencies,
     dto::{
         request::{
-            catalog::product::{CreateProductRequest, ListProductsQuery, UpdateProductRequest},
+            catalog::{
+                currency::ChangeProductCurrencyRequest,
+                product::{CreateProductRequest, ListProductsQuery, UpdateProductRequest},
+            },
             path::IdPath,
         },
-        response::{catalog::ProductListResponse, error::ApiError, page::PageResponse},
+        response::{
+            catalog::{CurrencyChangeResponse, ProductListResponse},
+            error::ApiError,
+            page::PageResponse,
+        },
     },
     middleware::RequestContext,
 };
 
-use super::product_errmap::{
-    create_product_error, delete_product_error, get_product_error, list_products_error,
-    update_product_error,
+use super::{
+    currency_errmap::currency_error,
+    product_errmap::{
+        create_product_error, delete_product_error, get_product_error, list_products_error,
+        update_product_error,
+    },
 };
 
 pub(crate) fn routes() -> Router<Arc<Dependencies>> {
@@ -37,6 +47,7 @@ pub(crate) fn routes() -> Router<Arc<Dependencies>> {
                 .patch(update_product)
                 .delete(delete_product),
         )
+        .route("/v1/products/{id}/currency", patch(change_product_currency))
 }
 
 async fn create_product(
@@ -86,6 +97,32 @@ async fn update_product(
         .and_then(|mut covers| covers.remove(&response.id));
 
     Ok(Json(response))
+}
+
+async fn change_product_currency(
+    State(dependencies): State<Arc<Dependencies>>,
+    RequestContext(context): RequestContext,
+    path: Result<Path<IdPath>, PathRejection>,
+    payload: Result<Json<ChangeProductCurrencyRequest>, JsonRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    let Path(path) = path?;
+    let Json(request) = payload?;
+
+    let change = dependencies
+        .change_product_currency
+        .change_currency(
+            &context,
+            crate::domain::usecases::catalog::currency::ChangeCurrencyInput {
+                product_id: path.id,
+                currency: request.currency,
+            },
+        )
+        .await
+        .map_err(currency_error)?;
+
+    Ok(Json::<CurrencyChangeResponse>(
+        crate::presentation::http::dto::response::catalog::currency_change(change),
+    ))
 }
 
 async fn delete_product(

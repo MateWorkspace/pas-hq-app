@@ -1,3 +1,4 @@
+use bigdecimal::BigDecimal;
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::domain::contracts::repository::price::SetArgs;
@@ -77,5 +78,23 @@ pub(super) fn remove(sku_id: i64, location_id: Option<i64>) -> QueryBuilder<Post
             query.push(" AND location_id = ").push_bind(value);
         }
     };
+    query
+}
+
+pub(super) fn convert_for_product(
+    product_id: i64,
+    rate: BigDecimal,
+    scale: i32,
+    updated_by: Option<i64>,
+) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("UPDATE prices p SET amount = ROUND(p.amount * ");
+    query
+        .push_bind(rate)
+        .push(", ")
+        .push_bind(scale)
+        .push("), updated_at = NOW(), updated_by = ")
+        .push_bind(updated_by)
+        .push(" FROM product_skus s WHERE p.sku_id = s.id AND s.product_id = ")
+        .push_bind(product_id);
     query
 }

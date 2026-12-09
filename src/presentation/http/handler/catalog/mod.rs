@@ -4,6 +4,8 @@ use axum::Router;
 
 use crate::presentation::http::Dependencies;
 
+pub(crate) mod currency;
+pub(crate) mod currency_errmap;
 pub(crate) mod image;
 pub(crate) mod image_errmap;
 pub(crate) mod price;
@@ -17,6 +19,7 @@ pub(crate) mod variant_errmap;
 
 pub(crate) fn routes() -> Router<Arc<Dependencies>> {
     Router::new()
+        .merge(currency::routes())
         .merge(product::routes())
         .merge(variant::routes())
         .merge(sku::routes())

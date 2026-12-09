@@ -48,6 +48,20 @@ pub trait ProductRepository: Send + Sync {
         executor: Option<&'a mut dyn DbExecutor>,
         id: i64,
     ) -> RepositoryFuture<'a, ()>;
+
+    /// Set the currency without touching any other column.
+    ///
+    /// Currency is deliberately absent from [`UpdateArgs`]: a plain product edit must
+    /// not relabel prices. Only the currency-conversion usecase calls this, inside the
+    /// same transaction that rewrites the amounts.
+    fn set_currency<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+        currency: String,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, Product>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -75,9 +89,6 @@ pub struct UpdateArgs {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
-    /// `None` leaves the currency alone; a value is uppercased and validated by the
-    /// application, which also refuses a change once the product has prices.
-    pub currency: Option<String>,
     pub updated_by: Option<i64>,
 }
 

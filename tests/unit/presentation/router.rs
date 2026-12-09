@@ -19,8 +19,9 @@ use pas_hq_app::{
                 SignInInput,
             },
             catalog::{
-                ManagePrice, ManageProduct, ManageProductImage, ManageSku, ManageSkuImage,
-                ManageVariant, ManageVariantSelection, RegenerateProductSkus,
+                ChangeCurrencyInput, ChangeProductCurrency, CurrencyChange, ExchangeRateRequest,
+                ManageCurrency, ManagePrice, ManageProduct, ManageProductImage, ManageSku,
+                ManageSkuImage, ManageVariant, ManageVariantSelection, RegenerateProductSkus,
             },
             inventory::{AdjustStock, GetStock, ListStock, RecordMovement},
             location::ManageLocation,
@@ -181,6 +182,37 @@ stub_usecase!(StubRegenerate);
 stub_usecase!(StubProductImage);
 stub_usecase!(StubSkuImage);
 stub_usecase!(StubPrice);
+
+struct StubCurrency;
+
+impl ManageCurrency for StubCurrency {
+    fn list<'a>(
+        &'a self,
+        _: &'a AppContext,
+    ) -> UsecaseFuture<'a, Vec<pas_hq_app::domain::models::Currency>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn rate<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: ExchangeRateRequest,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::contracts::utility::ExchangeRate> {
+        unreachable_repository()
+    }
+}
+
+struct StubChangeCurrency;
+
+impl ChangeProductCurrency for StubChangeCurrency {
+    fn change_currency<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: ChangeCurrencyInput,
+    ) -> UsecaseFuture<'a, CurrencyChange> {
+        unreachable_repository()
+    }
+}
 stub_usecase!(StubStockRead);
 stub_usecase!(StubStockAdjust);
 stub_usecase!(StubStockList);
@@ -839,6 +871,8 @@ pub(crate) fn stub_dependencies() -> Dependencies {
         manage_sku_image: Arc::new(StubSkuImage),
         regenerate_product_skus: Arc::new(StubRegenerate),
         manage_price: Arc::new(StubPrice),
+        manage_currency: Arc::new(StubCurrency),
+        change_product_currency: Arc::new(StubChangeCurrency),
         get_stock: Arc::new(StubStockRead),
         adjust_stock: Arc::new(StubStockAdjust),
         list_stock: Arc::new(StubStockList),

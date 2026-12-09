@@ -50,8 +50,6 @@ pub struct UpdateProductRequest {
     pub description: Option<String>,
     #[serde(default, deserialize_with = "double_option")]
     pub code: Option<Option<String>>,
-    /// Absent leaves the currency alone; a change is refused once priced.
-    pub currency: Option<String>,
 }
 
 impl UpdateProductRequest {
@@ -64,7 +62,6 @@ impl UpdateProductRequest {
             description: self.description,
             code: self.code.clone().flatten(),
             set_code: self.code.is_some(),
-            currency: self.currency,
         }
     }
 }

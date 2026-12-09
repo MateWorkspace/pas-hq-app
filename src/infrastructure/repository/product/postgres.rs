@@ -159,6 +159,36 @@ impl ProductRepository for PostgresProduct {
         })
     }
 
+    fn set_currency<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        id: i64,
+        currency: String,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, Product> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<Product, OperationError> = async {
+                let mut query = query::set_currency(id, currency, updated_by);
+                let row = executor.fetch_one(query.build()).await?;
+                Ok(scan::product::decode(&row)?)
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/product/set_currency",
+                result,
+                || RepositoryError::ProductNotFound,
+            )
+        })
+    }
+
     fn delete<'a>(
         &'a self,
         context: &'a AppContext,

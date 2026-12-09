@@ -34,6 +34,8 @@ pub struct Dependencies {
     pub manage_sku_image: Arc<dyn crate::domain::usecases::catalog::ManageSkuImage>,
     pub regenerate_product_skus: Arc<dyn crate::domain::usecases::catalog::RegenerateProductSkus>,
     pub manage_price: Arc<dyn crate::domain::usecases::catalog::ManagePrice>,
+    pub manage_currency: Arc<dyn crate::domain::usecases::catalog::ManageCurrency>,
+    pub change_product_currency: Arc<dyn crate::domain::usecases::catalog::ChangeProductCurrency>,
 
     pub get_stock: Arc<dyn crate::domain::usecases::inventory::GetStock>,
     pub adjust_stock: Arc<dyn crate::domain::usecases::inventory::AdjustStock>,

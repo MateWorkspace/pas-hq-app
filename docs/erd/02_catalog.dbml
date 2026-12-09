@@ -5,10 +5,10 @@ selections, and concrete SKUs live in child tables.
 
 code is the operational identifier: what a label prints, what an import matches.
 It is required and unique across the catalog, because a product without one cannot
-be labelled. currency is the unit every price of the product uses; it is locked once
-the product has a price, because a price row carries no currency of its own. The
-printed barcode is not a product field: it belongs to the thing on the shelf, which
-is the SKU.
+be labelled. currency is the unit every price of the product uses; it changes on the
+Pricing screen, which converts every existing amount at a daily reference rate,
+because a price row carries no currency of its own. The printed barcode is not a
+product field: it belongs to the thing on the shelf, which is the SKU.
 '''
 
     id           BIGINT      [pk, increment]
@@ -17,7 +17,7 @@ is the SKU.
     manufacturer TEXT        [not null]
     description  TEXT        [not null, default: '']
     code         TEXT        [not null, note: 'Internal item code for operations. Required and unique across the catalog.']
-    currency     TEXT        [not null, default: 'IDR', note: 'ISO 4217 code every price of this product uses. Locked once the product has prices.']
+    currency     TEXT        [not null, default: 'IDR', note: 'ISO 4217 code every price of this product uses. Changed on Pricing, converting existing amounts.']
     created_at   timestamptz [not null, default: `NOW()`]
     updated_at   timestamptz
     created_by   BIGINT

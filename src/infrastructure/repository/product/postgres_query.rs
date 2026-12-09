@@ -79,7 +79,6 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
         && input.model.is_none()
         && input.manufacturer.is_none()
         && input.description.is_none()
-        && input.currency.is_none()
         && !input.set_code
     {
         return find_by_id(id);
@@ -102,10 +101,6 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
             sets.push("description = ")
                 .push_bind_unseparated(value.clone());
         }
-        if let Some(value) = &input.currency {
-            sets.push("currency = ")
-                .push_bind_unseparated(value.clone());
-        }
         // `set_*` separates "leave it" from "write NULL": an optional column has
         // two different absences and a bind alone cannot express both.
         if input.set_code {
@@ -117,6 +112,23 @@ pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
             .push_bind_unseparated(input.updated_by);
     }
     query
+        .push(" WHERE id = ")
+        .push_bind(id)
+        .push(" RETURNING ")
+        .push(COLUMNS);
+    query
+}
+
+pub(super) fn set_currency(
+    id: i64,
+    currency: String,
+    updated_by: Option<i64>,
+) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("UPDATE products SET currency = ");
+    query
+        .push_bind(currency)
+        .push(", updated_at = NOW(), updated_by = ")
+        .push_bind(updated_by)
         .push(" WHERE id = ")
         .push_bind(id)
         .push(" RETURNING ")

@@ -54,8 +54,6 @@ pub struct UpdateProduct {
     pub description: Option<String>,
     pub code: Option<String>,
     pub set_code: bool,
-    /// `None` leaves the currency alone. Changing it needs an unpriced product.
-    pub currency: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

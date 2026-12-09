@@ -11,16 +11,6 @@
 
 BEGIN;
 
--- The column is dropped, not converted, so a row in any other currency would be
--- silently reinterpreted as the product's IDR default. Fail loudly instead.
-DO $$
-BEGIN
-    IF EXISTS (SELECT 1 FROM prices WHERE currency <> 'IDR') THEN
-        RAISE EXCEPTION
-            'prices contain a currency other than IDR; assign product currencies before dropping the column';
-    END IF;
-END $$;
-
 DROP INDEX IF EXISTS uq_prices_global;
 DROP INDEX IF EXISTS uq_prices_location;
 

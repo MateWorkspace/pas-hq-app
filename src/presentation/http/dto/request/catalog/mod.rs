@@ -1,3 +1,4 @@
+pub mod currency;
 pub mod image;
 pub mod price;
 pub mod product;

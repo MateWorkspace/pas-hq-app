@@ -7,8 +7,10 @@ use crate::domain::{
     models::{AppContext, ValidatorError},
 };
 
+use crate::domain::models::currency;
+
 use super::shared::{
-    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN, CURRENCY_PATTERN,
+    ALT_TEXT_MAX_CHARS, BARCODE_PATTERN, CODE_MAX_CHARS, CODE_PATTERN,
     PRODUCT_DESCRIPTION_MAX_CHARS, reject,
 };
 
@@ -17,7 +19,6 @@ pub struct RegexProductValidator {
     logger: Arc<dyn Logger>,
     code_pattern: Regex,
     barcode_pattern: Regex,
-    currency_pattern: Regex,
 }
 
 impl RegexProductValidator {
@@ -26,7 +27,6 @@ impl RegexProductValidator {
             logger,
             code_pattern: Regex::new(CODE_PATTERN).expect("code pattern is valid"),
             barcode_pattern: Regex::new(BARCODE_PATTERN).expect("barcode pattern is valid"),
-            currency_pattern: Regex::new(CURRENCY_PATTERN).expect("currency pattern is valid"),
         }
     }
 
@@ -102,7 +102,9 @@ impl ProductValidator for RegexProductValidator {
     }
 
     fn currency(&self, context: &AppContext, value: &str) -> Result<(), ValidatorError> {
-        if !self.currency_pattern.is_match(value) {
+        // The list is the authority, not the three-letter shape: a code without a
+        // name and symbol cannot be offered in the pricing dropdown.
+        if currency::find(value).is_none() {
             reject(
                 self.logger.as_ref(),
                 context,

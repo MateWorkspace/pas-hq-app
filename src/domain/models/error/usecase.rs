@@ -35,6 +35,14 @@ pub enum UsecaseError {
         scope: ImageScope,
         limit: u64,
     },
+    /// No currency provider answered, so a conversion cannot be made honestly.
+    ///
+    /// Carries the pair so the refusal names the direction; the caller must not guess
+    /// a rate.
+    ExchangeRateUnavailable {
+        from: String,
+        to: String,
+    },
 }
 
 impl UsecaseError {
@@ -52,6 +60,7 @@ impl UsecaseError {
             Self::SkuDeletionRefused { .. } => "SKU_DELETION_REFUSED",
             Self::VariantHasNoSelections => "VARIANT_HAS_NO_SELECTIONS",
             Self::ImageLimitReached { .. } => "IMAGE_LIMIT_REACHED",
+            Self::ExchangeRateUnavailable { .. } => "EXCHANGE_RATE_UNAVAILABLE",
         }
     }
 }
@@ -79,6 +88,12 @@ impl fmt::Display for UsecaseError {
                 "a {} gallery holds at most {limit} pictures",
                 scope.label()
             ),
+            Self::ExchangeRateUnavailable { from, to } => {
+                write!(
+                    formatter,
+                    "no exchange rate is available for {from} to {to}"
+                )
+            }
         }
     }
 }
@@ -93,7 +108,8 @@ impl StdError for UsecaseError {
             Self::ApiKey(error) => Some(error),
             Self::VariantHasNoSelections
             | Self::SkuDeletionRefused { .. }
-            | Self::ImageLimitReached { .. } => None,
+            | Self::ImageLimitReached { .. }
+            | Self::ExchangeRateUnavailable { .. } => None,
             Self::Storage(error) => Some(error),
             Self::Database(error) => Some(error),
             Self::Forbidden | Self::Unauthorized => None,

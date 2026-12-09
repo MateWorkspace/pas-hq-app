@@ -90,10 +90,6 @@ pub(crate) fn update_product_error(error: UsecaseError) -> ApiError {
             "PRODUCT_CURRENCY_INVALID",
             "a three-letter code, such as IDR",
         ),
-        UsecaseError::Validation(ValidatorError::ProductCurrencyLocked) => ApiError::bad_request(
-            "PRODUCT_CURRENCY_LOCKED",
-            "The currency cannot change while the product has prices.",
-        ),
         UsecaseError::Repository(RepositoryError::ProductNotFound) => ApiError::not_found(
             "PRODUCT_NOT_FOUND",
             "The product you tried to update does not exist.",

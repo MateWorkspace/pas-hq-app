@@ -158,6 +158,36 @@ impl PriceRepository for PostgresPrice {
         })
     }
 
+    fn convert_for_product<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        product_id: i64,
+        rate: bigdecimal::BigDecimal,
+        scale: i32,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, u64> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<u64, OperationError> = async {
+                let mut query = query::convert_for_product(product_id, rate, scale, updated_by);
+                Ok(executor.execute(query.build()).await?.rows_affected())
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/price/convert_for_product",
+                result,
+                || RepositoryError::PriceNotFound,
+            )
+        })
+    }
+
     fn remove<'a>(
         &'a self,
         context: &'a AppContext,

@@ -100,12 +100,15 @@ Seventeen tables, in dependency order:
   unlimited duplicate global rows because `NULL` is distinct from `NULL`. Reads
   resolve the outlet override first, then the global row (`ORDER BY location_id
   NULLS LAST`).
-- **A product's currency is fixed once it has prices.** `products.currency` is a
-  three-letter ISO 4217 code, uppercase, checked by `ck_products_currency`. A price
-  row carries no currency of its own, so changing the product's code after a price
-  exists would reinterpret the amount rather than convert it; the update usecase
-  refuses (`PRODUCT_CURRENCY_LOCKED`) and the edit form shows the field read-only.
-  A product with no prices may still change currency.
+- **A product's currency changes by converting its prices.** `products.currency` is
+  a supported ISO 4217 code from the static `Currency` list, uppercase, checked by
+  `ck_products_currency`. A price row carries no currency of its own, so
+  `PATCH /products/{id}/currency` is the only path that changes it: it fetches a
+  cached daily reference rate (Frankfurter, then fawazahmed0), rewrites every price
+  of the product in one transaction rounded to the target's minor units, and updates
+  the product in the same transaction. The plain product update does not accept
+  `currency`; a change with no prices skips the rate and just sets the code. No
+  rate history is stored, so the old amounts are gone once converted.
 - **SKU identity.** `selection_key` is the sorted selection identifiers joined
   with `-` (empty for a product with no variants), unique per product. Because
   it is deterministic, a regeneration is a _diff_: unchanged keys keep their
@@ -598,6 +601,8 @@ PATCH  /skus/{id}                    DELETE /skus/{id}
 GET    /skus/{id}/prices
 POST   /prices                       DELETE /prices
 GET    /prices/effective
+GET    /currencies                   GET    /currencies/rate
+PATCH  /products/{id}/currency
 
 POST   /stock/adjustments            POST   /stock/transfers
 GET    /stock/by-location/{id}       GET    /stock/by-sku/{id}

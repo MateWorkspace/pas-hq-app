@@ -52,6 +52,20 @@ pub trait PriceRepository: Send + Sync {
         sku_id: i64,
         location_id: Option<i64>,
     ) -> RepositoryFuture<'a, ()>;
+
+    /// Multiply every price of a product by `rate`, rounded to `scale` decimals.
+    ///
+    /// The whole conversion is one statement so a failure cannot leave half the
+    /// catalogue in one currency and half in another. Returns the affected row count.
+    fn convert_for_product<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        product_id: i64,
+        rate: BigDecimal,
+        scale: i32,
+        updated_by: Option<i64>,
+    ) -> RepositoryFuture<'a, u64>;
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,10 +1,12 @@
 pub mod app;
+pub mod currency;
 pub mod entity;
 pub mod error;
 pub mod logger;
 pub mod storage;
 
 pub use app::{AppContext, AppEnv, AppInfo, CacheBackend};
+pub use currency::{CURRENCIES, Currency};
 pub use entity::{
     AccessClaims, ApiKey, BaseAuth, Inventory, Location, LocationKind, MovementReason, Permission,
     Price, Product, ProductImage, ProductSku, ProductSkuImage, ProductVariant,

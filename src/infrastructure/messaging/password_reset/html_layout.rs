@@ -22,7 +22,6 @@ pub(super) fn render(code: &str, expires_in: Duration) -> String {
         <tr>
           <td style="padding:34px 32px 30px;text-align:center;">
             <img src="{logo}" width="96" alt="PAS" style="display:block;width:96px;height:auto;margin:0 auto 16px;border:0;">
-            <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:#603F26;">PAS HQ</div>
             <p style="margin:26px 0 18px;font-size:15px;line-height:24px;color:#603F26;">
               Your password reset code is
             </p>

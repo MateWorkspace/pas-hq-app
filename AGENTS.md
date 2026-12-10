@@ -426,6 +426,10 @@ use. It mirrors `domain/contracts/validator/`.
   timeout.
 - `email_verify/` and `password_reset/` each own their template, disabled
   adapter, and error mapping, over the shared sender. Neither imports the other.
+- Each flow has `html_layout.rs`, rendering the bark/camel/cream card with the
+  PAS mark, code, do-not-share note, and copyright. `smtp.rs` sends a
+  multipart/alternative message (plain text plus related HTML) with the shared
+  PNG logo embedded by content id, so no external image host is required.
 - Port 465 uses implicit TLS; every other port uses STARTTLS. Credentials are
   per relay and never logged. The disabled mailers report the capability as
   unavailable when no primary is configured.

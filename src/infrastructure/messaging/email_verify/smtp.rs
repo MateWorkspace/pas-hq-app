@@ -32,18 +32,20 @@ impl EmailVerificationMailer for SmtpEmailVerificationMailer {
     ) -> MessagingFuture<'a, ()> {
         Box::pin(async move {
             let minutes = expires_in.as_secs().div_ceil(60).max(1);
-            let body = format!(
+            let text = format!(
                 "Your email verification code is {code}.\n\n\
                  It expires in {minutes} minute(s).\n\n\
                  If you did not request this code, you can ignore this email."
             );
+            let html = super::html_layout::render(code, expires_in);
 
             self.sender
                 .send(
                     context,
                     to,
                     "Verify your email address",
-                    body,
+                    text,
+                    html,
                     "infrastructure/messaging/email_verify/send",
                 )
                 .await

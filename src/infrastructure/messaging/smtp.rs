@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use lettre::{
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
-    message::{Mailbox, header::ContentType},
+    message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType},
     transport::smtp::authentication::Credentials,
 };
 
@@ -16,6 +16,12 @@ use super::MailerBuildError;
 /// A single SMTP send timeout. The dashboard gives an action 15 seconds, so the
 /// primary plus fallback must fit comfortably inside that.
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The PAS mark used inline in every auth-code email.
+pub(crate) const PAS_LOGO_PNG: &[u8] = include_bytes!("assets/pas_logo.png");
+
+/// Content id the HTML layouts point at with `cid:pas-logo`.
+pub(crate) const PAS_LOGO_CID: &str = "pas-logo";
 
 /// The relay chain shared by every mail template.
 pub struct SmtpSender {
@@ -68,16 +74,27 @@ impl SmtpSender {
         context: &AppContext,
         to: &str,
         subject: &str,
-        body: String,
+        text: String,
+        html: String,
         tag: &str,
     ) -> Result<(), ()> {
         let recipient: Mailbox = to.parse().map_err(|_| ())?;
+        let logo = Attachment::new_inline(PAS_LOGO_CID.to_owned()).body(
+            PAS_LOGO_PNG.to_vec(),
+            ContentType::parse("image/png").map_err(|_| ())?,
+        );
+        let related = MultiPart::related()
+            .singlepart(SinglePart::html(html))
+            .singlepart(logo);
         let message = Message::builder()
             .from(self.from.clone())
             .to(recipient)
             .subject(subject)
-            .header(ContentType::TEXT_PLAIN)
-            .body(body)
+            .multipart(
+                MultiPart::alternative()
+                    .singlepart(SinglePart::plain(text))
+                    .multipart(related),
+            )
             .map_err(|_| ())?;
 
         for (index, transport) in self.transports.iter().enumerate() {

@@ -32,18 +32,20 @@ impl PasswordResetMailer for SmtpPasswordResetMailer {
     ) -> PasswordResetMessagingFuture<'a, ()> {
         Box::pin(async move {
             let minutes = expires_in.as_secs().div_ceil(60).max(1);
-            let body = format!(
+            let text = format!(
                 "Your password reset code is {code}.\n\n\
                  It expires in {minutes} minute(s).\n\n\
                  If you did not request a password reset, you can ignore this email."
             );
+            let html = super::html_layout::render(code, expires_in);
 
             self.sender
                 .send(
                     context,
                     to,
                     "Reset your password",
-                    body,
+                    text,
+                    html,
                     "infrastructure/messaging/password_reset/send",
                 )
                 .await

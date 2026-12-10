@@ -22,6 +22,11 @@ pub struct Product {
     /// only change while the product is unpriced. Carried here so a caller can make
     /// that decision from the product it already has instead of asking again.
     pub has_prices: bool,
+    /// Whether every active SKU has a global price.
+    ///
+    /// A location override is optional, so only the `location_id IS NULL` row is
+    /// required. Not a column: derived by the repository like [`Self::has_prices`].
+    pub prices_complete: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
     pub created_by: Option<i64>,

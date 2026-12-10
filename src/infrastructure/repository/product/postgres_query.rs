@@ -11,6 +11,7 @@ use super::super::shared::query::{push_name_contains, push_name_contains_any, pu
 /// one row and a page of rows because `product_skus.product_id` is indexed.
 const COLUMNS: &str = "id, brand, model, manufacturer, description, code, currency, \
     EXISTS (SELECT 1 FROM prices p JOIN product_skus s ON s.id = p.sku_id WHERE s.product_id = products.id) AS has_prices, \
+    NOT EXISTS (SELECT 1 FROM product_skus a WHERE a.product_id = products.id AND a.is_active = TRUE AND NOT EXISTS (SELECT 1 FROM prices p WHERE p.sku_id = a.id AND p.location_id IS NULL)) AS prices_complete, \
     created_at, updated_at, created_by, updated_by";
 
 fn select() -> QueryBuilder<Postgres> {

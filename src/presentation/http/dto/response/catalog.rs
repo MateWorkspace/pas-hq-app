@@ -23,6 +23,8 @@ pub struct ProductResponse {
     pub currency: String,
     /// Whether any price exists, so a currency change would need conversion.
     pub has_prices: bool,
+    /// Whether every active SKU has a global price; site overrides are optional.
+    pub prices_complete: bool,
     /// Presigned URL of the position-0 image, or `None` when there is no cover.
     /// Only the list and the detail read it; it is filled by the handler.
     pub cover_url: Option<String>,
@@ -102,6 +104,7 @@ pub(crate) fn product(value: Product) -> ProductResponse {
         code: value.code,
         currency: value.currency,
         has_prices: value.has_prices,
+        prices_complete: value.prices_complete,
         cover_url: None,
         audit: AuditResponse::new(value.created_at, value.updated_at),
     }

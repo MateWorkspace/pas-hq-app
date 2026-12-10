@@ -12,14 +12,17 @@ use pas_hq_app::{
             messaging::{EmailVerificationMailer, MessagingFuture},
             repository::{
                 RepositoryFuture,
-                base_auth::{BaseAuthRepository, CreateArgs, SetEmailOtpArgs, UpdateArgs},
+                base_auth::{BaseAuthRepository, CreateArgs, UpdateArgs},
+                email_verification::{
+                    CreateArgs as VerificationCreateArgs, EmailVerificationRepository,
+                },
             },
             utility::{DbExecutor, Logger, Otp},
             validator::EmailVerificationValidator,
         },
         models::{
             AccessClaims, AppContext, EmailVerificationError, RepositoryError, ValidatorError,
-            entity::BaseAuth,
+            entity::{BaseAuth, EmailVerification},
             logger::{Format, Level},
         },
         usecases::profile::email_verify::{ManageEmailVerification, VerifyEmail},
@@ -43,11 +46,6 @@ impl FakeBaseAuth {
                 phone: None,
                 is_email_verified: false,
                 is_phone_verified: false,
-                email_otp_hash: None,
-                email_otp_session_id: None,
-                email_otp_expires_at: None,
-                email_otp_sent_at: None,
-                email_otp_attempts: 0,
                 created_at: Utc::now(),
                 updated_at: None,
                 created_by: None,
@@ -58,14 +56,6 @@ impl FakeBaseAuth {
 
     fn snapshot(&self) -> BaseAuth {
         self.state.lock().unwrap().clone()
-    }
-
-    fn set_expired_challenge(&self, hashed_code: String, session_id: String) {
-        let mut state = self.state.lock().unwrap();
-        state.email_otp_hash = Some(hashed_code);
-        state.email_otp_session_id = Some(session_id);
-        state.email_otp_expires_at = Some(Utc::now() - ChronoDuration::seconds(1));
-        state.email_otp_sent_at = Some(Utc::now() - ChronoDuration::minutes(1));
     }
 }
 
@@ -138,52 +128,6 @@ impl BaseAuthRepository for FakeBaseAuth {
         Box::pin(async move { Ok(auth) })
     }
 
-    fn set_email_otp<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-        input: SetEmailOtpArgs,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        let mut state = self.state.lock().unwrap();
-        state.email_otp_hash = Some(input.hashed_code);
-        state.email_otp_session_id = Some(input.session_id);
-        state.email_otp_expires_at = Some(input.expires_at);
-        state.email_otp_sent_at = Some(input.sent_at);
-        state.email_otp_attempts = 0;
-        let auth = state.clone();
-        Box::pin(async move { Ok(auth) })
-    }
-
-    fn record_email_otp_failure<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-    ) -> RepositoryFuture<'a, i32> {
-        let mut state = self.state.lock().unwrap();
-        state.email_otp_attempts += 1;
-        let attempts = state.email_otp_attempts;
-        Box::pin(async move { Ok(attempts) })
-    }
-
-    fn clear_email_otp<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-        _: Option<i64>,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        let mut state = self.state.lock().unwrap();
-        state.email_otp_hash = None;
-        state.email_otp_session_id = None;
-        state.email_otp_expires_at = None;
-        state.email_otp_sent_at = None;
-        state.email_otp_attempts = 0;
-        let auth = state.clone();
-        Box::pin(async move { Ok(auth) })
-    }
-
     fn mark_email_verified<'a>(
         &'a self,
         _: &'a AppContext,
@@ -193,11 +137,6 @@ impl BaseAuthRepository for FakeBaseAuth {
     ) -> RepositoryFuture<'a, BaseAuth> {
         let mut state = self.state.lock().unwrap();
         state.is_email_verified = true;
-        state.email_otp_hash = None;
-        state.email_otp_session_id = None;
-        state.email_otp_expires_at = None;
-        state.email_otp_sent_at = None;
-        state.email_otp_attempts = 0;
         let auth = state.clone();
         Box::pin(async move { Ok(auth) })
     }
@@ -209,6 +148,114 @@ impl BaseAuthRepository for FakeBaseAuth {
         _: i64,
     ) -> RepositoryFuture<'a, ()> {
         Box::pin(async { Err(RepositoryError::Unimplemented) })
+    }
+}
+
+struct FakeVerifications {
+    state: Mutex<Option<EmailVerification>>,
+}
+
+impl FakeVerifications {
+    fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+        }
+    }
+
+    fn snapshot(&self) -> Option<EmailVerification> {
+        self.state.lock().unwrap().clone()
+    }
+
+    fn set_expired(&self, hashed_code: String, session_id: String) {
+        *self.state.lock().unwrap() = Some(EmailVerification {
+            id: 1,
+            user_id: 7,
+            otp_hash: hashed_code,
+            session_id,
+            expires_at: Utc::now() - ChronoDuration::seconds(1),
+            sent_at: Utc::now() - ChronoDuration::minutes(1),
+            attempts: 0,
+            created_at: Utc::now(),
+            updated_at: None,
+        });
+    }
+}
+
+impl EmailVerificationRepository for FakeVerifications {
+    fn upsert<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        input: VerificationCreateArgs,
+    ) -> RepositoryFuture<'a, EmailVerification> {
+        let now = Utc::now();
+        let row = EmailVerification {
+            id: 1,
+            user_id: input.user_id,
+            otp_hash: input.otp_hash,
+            session_id: input.session_id,
+            expires_at: input.expires_at,
+            sent_at: input.sent_at,
+            attempts: 0,
+            created_at: now,
+            updated_at: None,
+        };
+        *self.state.lock().unwrap() = Some(row.clone());
+        Box::pin(async move { Ok(row) })
+    }
+
+    fn find_by_session<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        session_id: &'a str,
+    ) -> RepositoryFuture<'a, Option<EmailVerification>> {
+        let row = self.snapshot().filter(|row| row.session_id == session_id);
+        Box::pin(async move { Ok(row) })
+    }
+
+    fn find_by_user<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: i64,
+    ) -> RepositoryFuture<'a, Option<EmailVerification>> {
+        let row = self.snapshot();
+        Box::pin(async move { Ok(row) })
+    }
+
+    fn record_failure<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: i64,
+    ) -> RepositoryFuture<'a, i32> {
+        let mut state = self.state.lock().unwrap();
+        if let Some(row) = state.as_mut() {
+            row.attempts += 1;
+        }
+        let attempts = state.as_ref().map(|row| row.attempts).unwrap_or(0);
+        Box::pin(async move { Ok(attempts) })
+    }
+
+    fn delete_by_session<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: &'a str,
+    ) -> RepositoryFuture<'a, ()> {
+        *self.state.lock().unwrap() = None;
+        Box::pin(async { Ok(()) })
+    }
+
+    fn delete_by_user<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: i64,
+    ) -> RepositoryFuture<'a, ()> {
+        *self.state.lock().unwrap() = None;
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -303,11 +350,13 @@ fn build(
     fail_delivery: bool,
 ) -> (
     Arc<FakeBaseAuth>,
+    Arc<FakeVerifications>,
     Arc<FakeMailer>,
     Arc<FakeCache>,
     EmailVerificationManagement,
 ) {
     let base_auths = Arc::new(FakeBaseAuth::new());
+    let verifications = Arc::new(FakeVerifications::new());
     let mailer = Arc::new(FakeMailer {
         fail: fail_delivery,
         last_code: Mutex::new(None),
@@ -315,6 +364,7 @@ fn build(
     let cache = Arc::new(FakeCache::default());
     let management = EmailVerificationManagement::new(
         Arc::clone(&base_auths) as Arc<dyn BaseAuthRepository>,
+        Arc::clone(&verifications) as Arc<dyn EmailVerificationRepository>,
         Arc::clone(&mailer) as Arc<dyn EmailVerificationMailer>,
         Arc::new(HmacSha256Otp::new("test-secret")),
         Arc::clone(&cache) as Arc<dyn EmailVerificationCache>,
@@ -324,12 +374,12 @@ fn build(
         Duration::from_secs(20),
     );
 
-    (base_auths, mailer, cache, management)
+    (base_auths, verifications, mailer, cache, management)
 }
 
 #[tokio::test]
 async fn sending_stores_a_challenge_and_returns_the_server_clocks() {
-    let (base_auths, mailer, cache, management) = build(false);
+    let (_, verifications, mailer, cache, management) = build(false);
 
     let challenge = management
         .send_email_verification(&context())
@@ -341,7 +391,7 @@ async fn sending_stores_a_challenge_and_returns_the_server_clocks() {
     assert_eq!(challenge.resend_after_seconds, 20);
     assert_eq!(
         challenge.session_id,
-        base_auths.snapshot().email_otp_session_id.unwrap()
+        verifications.snapshot().unwrap().session_id
     );
     assert!(mailer.last_code.lock().unwrap().is_some());
     assert!(cache.state.lock().unwrap().is_some());
@@ -349,7 +399,7 @@ async fn sending_stores_a_challenge_and_returns_the_server_clocks() {
 
 #[tokio::test]
 async fn resending_inside_the_window_is_refused() {
-    let (_, _, _, management) = build(false);
+    let (_, _, _, _, management) = build(false);
     let context = context();
 
     management.send_email_verification(&context).await.unwrap();
@@ -368,7 +418,7 @@ async fn resending_inside_the_window_is_refused() {
 
 #[tokio::test]
 async fn delivery_failure_discards_the_challenge() {
-    let (base_auths, _, cache, management) = build(true);
+    let (_, verifications, _, cache, management) = build(true);
 
     let result = management.send_email_verification(&context()).await;
 
@@ -378,13 +428,13 @@ async fn delivery_failure_discards_the_challenge() {
             EmailVerificationError::DeliveryFailed
         ))
     ));
-    assert!(base_auths.snapshot().email_otp_hash.is_none());
+    assert!(verifications.snapshot().is_none());
     assert!(cache.state.lock().unwrap().is_none());
 }
 
 #[tokio::test]
 async fn a_correct_code_marks_the_email_verified() {
-    let (base_auths, mailer, cache, management) = build(false);
+    let (base_auths, verifications, mailer, cache, management) = build(false);
     let context = context();
 
     let challenge = management.send_email_verification(&context).await.unwrap();
@@ -401,15 +451,14 @@ async fn a_correct_code_marks_the_email_verified() {
         .await
         .unwrap();
 
-    let auth = base_auths.snapshot();
-    assert!(auth.is_email_verified);
-    assert!(auth.email_otp_hash.is_none());
+    assert!(base_auths.snapshot().is_email_verified);
+    assert!(verifications.snapshot().is_none());
     assert!(cache.state.lock().unwrap().is_none());
 }
 
 #[tokio::test]
 async fn repeated_wrong_codes_discard_the_challenge() {
-    let (base_auths, _, _, management) = build(false);
+    let (_, verifications, _, _, management) = build(false);
     let context = context();
     let challenge = management.send_email_verification(&context).await.unwrap();
 
@@ -449,15 +498,15 @@ async fn repeated_wrong_codes_discard_the_challenge() {
             EmailVerificationError::AttemptsExceeded
         )
     ));
-    assert!(base_auths.snapshot().email_otp_hash.is_none());
+    assert!(verifications.snapshot().is_none());
 }
 
 #[tokio::test]
 async fn an_expired_challenge_is_refused() {
-    let (base_auths, _, _, management) = build(false);
+    let (_, verifications, _, _, management) = build(false);
     let otp = HmacSha256Otp::new("test-secret");
     let hashed = otp.hash("123456").unwrap();
-    base_auths.set_expired_challenge(hashed, "expired-session".into());
+    verifications.set_expired(hashed, "expired-session".into());
 
     let result = management
         .verify_email(
@@ -479,7 +528,7 @@ async fn an_expired_challenge_is_refused() {
 
 #[tokio::test]
 async fn an_account_without_an_email_is_refused() {
-    let (base_auths, _, _, management) = build(false);
+    let (base_auths, _, _, _, management) = build(false);
     base_auths.state.lock().unwrap().email = None;
 
     let result = management.send_email_verification(&context()).await;
@@ -494,7 +543,7 @@ async fn an_account_without_an_email_is_refused() {
 
 #[tokio::test]
 async fn an_already_verified_account_is_refused() {
-    let (base_auths, _, _, management) = build(false);
+    let (base_auths, _, _, _, management) = build(false);
     base_auths.state.lock().unwrap().is_email_verified = true;
 
     let result = management.send_email_verification(&context()).await;

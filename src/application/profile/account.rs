@@ -6,6 +6,7 @@ use crate::domain::{
         repository::{
             api_key::ApiKeyRepository,
             base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
+            email_verification::EmailVerificationRepository,
             password_reset::PasswordResetRepository,
             user::{UpdateArgs, UserRepository},
         },
@@ -34,6 +35,7 @@ pub struct AccountManagement {
     base_auths: Arc<dyn BaseAuthRepository>,
     api_keys: Arc<dyn ApiKeyRepository>,
     api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+    email_verifications: Arc<dyn EmailVerificationRepository>,
     email_verification_cache: Arc<dyn EmailVerificationCache>,
     password_resets: Arc<dyn PasswordResetRepository>,
     password_reset_cache: Arc<dyn PasswordResetCache>,
@@ -50,6 +52,7 @@ impl AccountManagement {
         base_auths: Arc<dyn BaseAuthRepository>,
         api_keys: Arc<dyn ApiKeyRepository>,
         api_key_cache: Arc<dyn ApiKeyClaimsCache>,
+        email_verifications: Arc<dyn EmailVerificationRepository>,
         email_verification_cache: Arc<dyn EmailVerificationCache>,
         password_resets: Arc<dyn PasswordResetRepository>,
         password_reset_cache: Arc<dyn PasswordResetCache>,
@@ -63,6 +66,7 @@ impl AccountManagement {
             base_auths,
             api_keys,
             api_key_cache,
+            email_verifications,
             email_verification_cache,
             password_resets,
             password_reset_cache,
@@ -331,18 +335,34 @@ impl ManageAccount for AccountManagement {
                 }
 
                 if email_changed {
-                    if let Err(error) = self
-                        .base_auths
-                        .clear_email_otp(context, None, auth_id, Some(user_id))
+                    match self
+                        .email_verifications
+                        .find_by_user(context, None, user_id)
                         .await
                     {
-                        self.log_repository_error(
+                        Ok(Some(_)) => {
+                            if let Err(error) = self
+                                .email_verifications
+                                .delete_by_user(context, None, user_id)
+                                .await
+                            {
+                                self.log_repository_error(
+                                    context,
+                                    "application/profile/account/update",
+                                    &error,
+                                );
+                            }
+                            self.email_verification_cache.remove(context, user_id).await;
+                        }
+                        Ok(None) => {
+                            self.email_verification_cache.remove(context, user_id).await;
+                        }
+                        Err(error) => self.log_repository_error(
                             context,
                             "application/profile/account/update",
                             &error,
-                        );
+                        ),
                     }
-                    self.email_verification_cache.remove(context, user_id).await;
 
                     match self
                         .password_resets

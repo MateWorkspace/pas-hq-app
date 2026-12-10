@@ -34,6 +34,7 @@ pub enum RepositoryError {
     ApiKeyNameConflict,
 
     BaseAuthNotFound,
+    EmailVerificationNotFound,
     PasswordResetNotFound,
     BaseAuthUsernameConflict,
     BaseAuthEmailConflict,
@@ -94,6 +95,7 @@ impl RepositoryError {
             Self::ApiKeyNotFound => "API_KEY_NOT_FOUND",
             Self::ApiKeyNameConflict => "API_KEY_NAME_CONFLICT",
             Self::BaseAuthNotFound => "BASE_AUTH_NOT_FOUND",
+            Self::EmailVerificationNotFound => "EMAIL_VERIFICATION_NOT_FOUND",
             Self::PasswordResetNotFound => "PASSWORD_RESET_NOT_FOUND",
             Self::BaseAuthUsernameConflict => "BASE_AUTH_USERNAME_CONFLICT",
             Self::BaseAuthEmailConflict => "BASE_AUTH_EMAIL_CONFLICT",
@@ -149,6 +151,7 @@ impl fmt::Display for RepositoryError {
             Self::ApiKeyNotFound => "api key was not found",
             Self::ApiKeyNameConflict => "api key name conflicts with existing data",
             Self::BaseAuthNotFound => "base authentication record was not found",
+            Self::EmailVerificationNotFound => "email verification record was not found",
             Self::PasswordResetNotFound => "password reset record was not found",
             Self::BaseAuthUsernameConflict => "username conflicts with existing data",
             Self::BaseAuthEmailConflict => "email conflicts with existing data",

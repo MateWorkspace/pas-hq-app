@@ -180,6 +180,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         infrastructure.base_auths.clone(),
         infrastructure.api_keys.clone(),
         infrastructure.api_key_cache.clone(),
+        infrastructure.email_verifications.clone(),
         infrastructure.email_verification_cache.clone(),
         infrastructure.password_resets.clone(),
         infrastructure.password_reset_cache.clone(),
@@ -192,6 +193,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     let manage_email_verification: Arc<dyn ManageEmailVerification> =
         Arc::new(EmailVerificationManagement::new(
             infrastructure.base_auths.clone(),
+            infrastructure.email_verifications.clone(),
             infrastructure.email_verification_mailer.clone(),
             infrastructure.otp.clone(),
             infrastructure.email_verification_cache.clone(),

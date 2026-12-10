@@ -1,5 +1,6 @@
 pub(crate) mod api_key;
 pub(crate) mod base_auth;
+pub(crate) mod email_verification;
 pub(crate) mod inventory;
 pub(crate) mod location;
 pub(crate) mod password_reset;

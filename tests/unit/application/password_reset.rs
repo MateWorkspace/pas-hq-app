@@ -12,7 +12,7 @@ use pas_hq_app::{
             messaging::{PasswordResetMailer, PasswordResetMessagingFuture},
             repository::{
                 RepositoryFuture,
-                base_auth::{BaseAuthRepository, CreateArgs, SetEmailOtpArgs, UpdateArgs},
+                base_auth::{BaseAuthRepository, CreateArgs, UpdateArgs},
                 password_reset::{CreateArgs as ResetCreateArgs, PasswordResetRepository},
             },
             utility::{DbExecutor, Logger, Password},
@@ -48,11 +48,6 @@ impl FakeBaseAuth {
                 phone: None,
                 is_email_verified: true,
                 is_phone_verified: false,
-                email_otp_hash: None,
-                email_otp_session_id: None,
-                email_otp_expires_at: None,
-                email_otp_sent_at: None,
-                email_otp_attempts: 0,
                 created_at: Utc::now(),
                 updated_at: None,
                 created_by: None,
@@ -133,35 +128,6 @@ impl BaseAuthRepository for FakeBaseAuth {
         }
         let auth = state.clone();
         Box::pin(async move { Ok(auth) })
-    }
-
-    fn set_email_otp<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-        _: SetEmailOtpArgs,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        Box::pin(async { Err(RepositoryError::Unimplemented) })
-    }
-
-    fn record_email_otp_failure<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-    ) -> RepositoryFuture<'a, i32> {
-        Box::pin(async { Err(RepositoryError::Unimplemented) })
-    }
-
-    fn clear_email_otp<'a>(
-        &'a self,
-        _: &'a AppContext,
-        _: Option<&'a mut dyn DbExecutor>,
-        _: i64,
-        _: Option<i64>,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        Box::pin(async { Err(RepositoryError::Unimplemented) })
     }
 
     fn mark_email_verified<'a>(

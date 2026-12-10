@@ -10,11 +10,12 @@ use crate::{
             },
             messaging::{EmailVerificationMailer, PasswordResetMailer},
             repository::{
-                ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
-                PasswordResetRepository, PermissionRepository, PriceRepository,
-                ProductImageRepository, ProductRepository, ProductSkuImageRepository,
-                ProductSkuRepository, ProductVariantRepository, ProductVariantSelectionRepository,
-                RolePermissionRepository, RoleRepository, StockMovementRepository, UserRepository,
+                ApiKeyRepository, BaseAuthRepository, EmailVerificationRepository,
+                InventoryRepository, LocationRepository, PasswordResetRepository,
+                PermissionRepository, PriceRepository, ProductImageRepository, ProductRepository,
+                ProductSkuImageRepository, ProductSkuRepository, ProductVariantRepository,
+                ProductVariantSelectionRepository, RolePermissionRepository, RoleRepository,
+                StockMovementRepository, UserRepository,
             },
             storage::ObjectStorage,
             utility::Otp,
@@ -30,11 +31,11 @@ use crate::{
             CachedApiKeyClaims, CachedEmailVerification, CachedImageCount, CachedPasswordReset,
         },
         repository::{
-            CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
-            PostgresLocation, PostgresPasswordReset, PostgresPermission, PostgresPrice,
-            PostgresProduct, PostgresProductImage, PostgresProductSku, PostgresProductSkuImage,
-            PostgresProductVariant, PostgresProductVariantSelection, PostgresRole,
-            PostgresRolePermission, PostgresStockMovement, PostgresUser,
+            CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresEmailVerification,
+            PostgresInventory, PostgresLocation, PostgresPasswordReset, PostgresPermission,
+            PostgresPrice, PostgresProduct, PostgresProductImage, PostgresProductSku,
+            PostgresProductSkuImage, PostgresProductVariant, PostgresProductVariantSelection,
+            PostgresRole, PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
         storage::{DisabledObjectStorage, S3ObjectStorage},
         utility::HmacSha256Otp,
@@ -64,6 +65,7 @@ pub struct Infrastructure {
     pub permissions: Arc<dyn PermissionRepository>,
     pub users: Arc<dyn UserRepository>,
     pub base_auths: Arc<dyn BaseAuthRepository>,
+    pub email_verifications: Arc<dyn EmailVerificationRepository>,
     pub password_resets: Arc<dyn PasswordResetRepository>,
     pub object_storage: Arc<dyn ObjectStorage>,
     pub api_keys: Arc<dyn ApiKeyRepository>,
@@ -103,6 +105,8 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let users: Arc<dyn UserRepository> = Arc::new(PostgresUser::new(pool.clone(), logger.clone()));
     let base_auths: Arc<dyn BaseAuthRepository> =
         Arc::new(PostgresBaseAuth::new(pool.clone(), logger.clone()));
+    let email_verifications: Arc<dyn EmailVerificationRepository> =
+        Arc::new(PostgresEmailVerification::new(pool.clone(), logger.clone()));
     let password_resets: Arc<dyn PasswordResetRepository> =
         Arc::new(PostgresPasswordReset::new(pool.clone(), logger.clone()));
     let api_keys: Arc<dyn ApiKeyRepository> =
@@ -177,6 +181,7 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         permissions,
         users,
         base_auths,
+        email_verifications,
         password_resets,
         object_storage,
         api_keys,

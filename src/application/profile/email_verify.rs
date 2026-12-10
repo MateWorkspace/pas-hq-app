@@ -6,7 +6,12 @@ use crate::domain::{
     contracts::{
         caching::{EmailVerificationCache, EmailVerificationState},
         messaging::EmailVerificationMailer,
-        repository::{base_auth::BaseAuthRepository, base_auth::SetEmailOtpArgs},
+        repository::{
+            base_auth::BaseAuthRepository,
+            email_verification::{
+                CreateArgs as EmailVerificationCreateArgs, EmailVerificationRepository,
+            },
+        },
         utility::{Logger, Otp},
         validator::EmailVerificationValidator,
     },
@@ -26,6 +31,7 @@ const MAX_ATTEMPTS: i32 = 5;
 /// Self-service email verification for the signed-in account.
 pub struct EmailVerificationManagement {
     base_auths: Arc<dyn BaseAuthRepository>,
+    email_verifications: Arc<dyn EmailVerificationRepository>,
     mailer: Arc<dyn EmailVerificationMailer>,
     otp: Arc<dyn Otp>,
     cache: Arc<dyn EmailVerificationCache>,
@@ -39,6 +45,7 @@ impl EmailVerificationManagement {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         base_auths: Arc<dyn BaseAuthRepository>,
+        email_verifications: Arc<dyn EmailVerificationRepository>,
         mailer: Arc<dyn EmailVerificationMailer>,
         otp: Arc<dyn Otp>,
         cache: Arc<dyn EmailVerificationCache>,
@@ -49,6 +56,7 @@ impl EmailVerificationManagement {
     ) -> Self {
         Self {
             base_auths,
+            email_verifications,
             mailer,
             otp,
             cache,
@@ -151,14 +159,25 @@ impl ManageEmailVerification for EmailVerificationManagement {
             }
 
             let now = Utc::now();
-            if let Some(sent_at) = auth.email_otp_sent_at {
-                let next_send = sent_at + self.resend_delta();
-                if next_send > now {
-                    return Err(UsecaseError::EmailVerification(
-                        EmailVerificationError::ResendTooSoon {
-                            retry_after_seconds: (next_send - now).num_seconds().max(1) as u64,
-                        },
-                    ));
+            match self
+                .email_verifications
+                .find_by_user(context, None, user_id)
+                .await
+            {
+                Ok(Some(existing)) => {
+                    let next_send = existing.sent_at + self.resend_delta();
+                    if next_send > now {
+                        return Err(UsecaseError::EmailVerification(
+                            EmailVerificationError::ResendTooSoon {
+                                retry_after_seconds: (next_send - now).num_seconds().max(1) as u64,
+                            },
+                        ));
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    self.log_repository_error(context, tag, &error);
+                    return Err(UsecaseError::Repository(error));
                 }
             }
 
@@ -173,28 +192,24 @@ impl ManageEmailVerification for EmailVerificationManagement {
             })?;
             let expires_at = now + self.expiry_delta();
 
-            let stored = match self
-                .base_auths
-                .set_email_otp(
+            if let Err(error) = self
+                .email_verifications
+                .upsert(
                     context,
                     None,
-                    auth.id,
-                    SetEmailOtpArgs {
-                        hashed_code: generated.hash.clone(),
+                    EmailVerificationCreateArgs {
+                        user_id,
+                        otp_hash: generated.hash.clone(),
                         session_id: generated.session_id.clone(),
                         expires_at,
                         sent_at: now,
-                        updated_by: Some(user_id),
                     },
                 )
                 .await
             {
-                Ok(auth) => auth,
-                Err(error) => {
-                    self.log_repository_error(context, tag, &error);
-                    return Err(UsecaseError::Repository(error));
-                }
-            };
+                self.log_repository_error(context, tag, &error);
+                return Err(UsecaseError::Repository(error));
+            }
 
             if let Err(error) = self
                 .mailer
@@ -203,8 +218,8 @@ impl ManageEmailVerification for EmailVerificationManagement {
             {
                 // Do not leave a usable challenge behind when no email arrived.
                 if let Err(clear_error) = self
-                    .base_auths
-                    .clear_email_otp(context, None, stored.id, Some(user_id))
+                    .email_verifications
+                    .delete_by_user(context, None, user_id)
                     .await
                 {
                     self.log_repository_error(context, tag, &clear_error);
@@ -271,47 +286,46 @@ impl ManageEmailVerification for EmailVerificationManagement {
                 ));
             }
 
-            let session_id = match auth.email_otp_session_id.clone() {
-                Some(session_id) => session_id,
-                None => {
+            let verification = match self
+                .email_verifications
+                .find_by_session(context, None, &input.session_id)
+                .await
+            {
+                Ok(Some(verification)) => verification,
+                Ok(None) => {
                     return Err(UsecaseError::EmailVerification(
                         EmailVerificationError::NotRequested,
                     ));
                 }
+                Err(error) => {
+                    self.log_repository_error(context, tag, &error);
+                    return Err(UsecaseError::Repository(error));
+                }
             };
-            if session_id != input.session_id {
+
+            if verification.user_id != user_id {
                 return Err(UsecaseError::EmailVerification(
-                    EmailVerificationError::InvalidCode,
+                    EmailVerificationError::NotRequested,
                 ));
             }
 
             let now = Utc::now();
             let cached = self.cache.get(context, user_id).await;
-            let mut expires_at = auth.email_otp_expires_at;
-            let mut hashed_code = auth.email_otp_hash.clone();
-            if let Some(cached) = cached.filter(|state| state.session_id == session_id) {
+            let mut expires_at = verification.expires_at;
+            let mut hashed_code = verification.otp_hash;
+            if let Some(cached) = cached.filter(|state| state.session_id == input.session_id) {
                 // The cache may only shorten or repeat what the database already
                 // names; a stale session never reaches this branch.
-                expires_at = Some(cached.expires_at);
-                hashed_code = Some(cached.hashed_code);
+                expires_at = cached.expires_at;
+                hashed_code = cached.hashed_code;
             }
 
-            let Some(expires_at) = expires_at else {
-                return Err(UsecaseError::EmailVerification(
-                    EmailVerificationError::NotRequested,
-                ));
-            };
             if expires_at <= now {
                 return Err(UsecaseError::EmailVerification(
                     EmailVerificationError::Expired,
                 ));
             }
 
-            let Some(hashed_code) = hashed_code else {
-                return Err(UsecaseError::EmailVerification(
-                    EmailVerificationError::NotRequested,
-                ));
-            };
             let candidate = self.otp.hash(&input.otp).map_err(|error| {
                 self.logger.error(
                     context,
@@ -324,8 +338,8 @@ impl ManageEmailVerification for EmailVerificationManagement {
 
             if candidate != hashed_code {
                 let attempts = match self
-                    .base_auths
-                    .record_email_otp_failure(context, None, auth.id)
+                    .email_verifications
+                    .record_failure(context, None, verification.id)
                     .await
                 {
                     Ok(attempts) => attempts,
@@ -337,8 +351,8 @@ impl ManageEmailVerification for EmailVerificationManagement {
 
                 if attempts >= MAX_ATTEMPTS {
                     if let Err(error) = self
-                        .base_auths
-                        .clear_email_otp(context, None, auth.id, Some(user_id))
+                        .email_verifications
+                        .delete_by_session(context, None, &input.session_id)
                         .await
                     {
                         self.log_repository_error(context, tag, &error);
@@ -363,6 +377,14 @@ impl ManageEmailVerification for EmailVerificationManagement {
             if let Err(error) = self
                 .base_auths
                 .mark_email_verified(context, None, auth.id, Some(user_id))
+                .await
+            {
+                self.log_repository_error(context, tag, &error);
+                return Err(UsecaseError::Repository(error));
+            }
+            if let Err(error) = self
+                .email_verifications
+                .delete_by_session(context, None, &input.session_id)
                 .await
             {
                 self.log_repository_error(context, tag, &error);

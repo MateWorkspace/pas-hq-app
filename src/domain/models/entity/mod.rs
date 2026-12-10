@@ -1,6 +1,7 @@
 pub mod api_key;
 pub mod base_auth;
 pub mod claims;
+pub mod email_verification;
 pub mod inventory;
 pub mod location;
 pub mod password_reset;
@@ -20,6 +21,7 @@ pub mod user;
 pub use api_key::ApiKey;
 pub use base_auth::BaseAuth;
 pub use claims::{AccessClaims, RefreshClaims};
+pub use email_verification::EmailVerification;
 pub use inventory::Inventory;
 pub use location::{Location, LocationKind, ParseLocationKindError};
 pub use password_reset::PasswordReset;

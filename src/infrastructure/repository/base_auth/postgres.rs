@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use sqlx::{PgPool, Row};
+use sqlx::PgPool;
 
 use crate::{
     domain::{
         contracts::{
             repository::{
                 RepositoryFuture,
-                base_auth::{BaseAuthRepository, CreateArgs, SetEmailOtpArgs, UpdateArgs},
+                base_auth::{BaseAuthRepository, CreateArgs, UpdateArgs},
             },
             utility::{DbExecutor, Logger},
         },
@@ -207,92 +207,6 @@ impl BaseAuthRepository for PostgresBaseAuth {
                 self.logger.as_ref(),
                 context,
                 "repository/base_auth/update",
-                result,
-                || RepositoryError::BaseAuthNotFound,
-            )
-        })
-    }
-
-    fn set_email_otp<'a>(
-        &'a self,
-        context: &'a AppContext,
-        executor: Option<&'a mut dyn DbExecutor>,
-        id: i64,
-        input: SetEmailOtpArgs,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        Box::pin(async move {
-            let mut pool_executor = PoolExecutor::new(self.database.clone());
-            let executor = match executor {
-                Some(executor) => &mut *executor,
-                None => &mut pool_executor,
-            };
-            let result: Result<BaseAuth, OperationError> = async {
-                let mut query = query::set_email_otp(id, &input);
-                let row = executor.fetch_one(query.build()).await?;
-                Ok(scan::base_auth::decode(&row)?)
-            }
-            .await;
-            finish(
-                self.logger.as_ref(),
-                context,
-                "repository/base_auth/set_email_otp",
-                result,
-                || RepositoryError::BaseAuthNotFound,
-            )
-        })
-    }
-
-    fn record_email_otp_failure<'a>(
-        &'a self,
-        context: &'a AppContext,
-        executor: Option<&'a mut dyn DbExecutor>,
-        id: i64,
-    ) -> RepositoryFuture<'a, i32> {
-        Box::pin(async move {
-            let mut pool_executor = PoolExecutor::new(self.database.clone());
-            let executor = match executor {
-                Some(executor) => &mut *executor,
-                None => &mut pool_executor,
-            };
-            let result: Result<i32, OperationError> = async {
-                let mut query = query::record_email_otp_failure(id);
-                let row = executor.fetch_one(query.build()).await?;
-                Ok(row.try_get("email_otp_attempts")?)
-            }
-            .await;
-            finish(
-                self.logger.as_ref(),
-                context,
-                "repository/base_auth/record_email_otp_failure",
-                result,
-                || RepositoryError::BaseAuthNotFound,
-            )
-        })
-    }
-
-    fn clear_email_otp<'a>(
-        &'a self,
-        context: &'a AppContext,
-        executor: Option<&'a mut dyn DbExecutor>,
-        id: i64,
-        updated_by: Option<i64>,
-    ) -> RepositoryFuture<'a, BaseAuth> {
-        Box::pin(async move {
-            let mut pool_executor = PoolExecutor::new(self.database.clone());
-            let executor = match executor {
-                Some(executor) => &mut *executor,
-                None => &mut pool_executor,
-            };
-            let result: Result<BaseAuth, OperationError> = async {
-                let mut query = query::clear_email_otp(id, updated_by);
-                let row = executor.fetch_one(query.build()).await?;
-                Ok(scan::base_auth::decode(&row)?)
-            }
-            .await;
-            finish(
-                self.logger.as_ref(),
-                context,
-                "repository/base_auth/clear_email_otp",
                 result,
                 || RepositoryError::BaseAuthNotFound,
             )

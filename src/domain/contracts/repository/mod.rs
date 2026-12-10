@@ -1,5 +1,6 @@
 pub mod api_key;
 pub mod base_auth;
+pub mod email_verification;
 pub mod future;
 pub mod inventory;
 pub mod location;
@@ -19,6 +20,7 @@ pub mod user;
 
 pub use api_key::ApiKeyRepository;
 pub use base_auth::BaseAuthRepository;
+pub use email_verification::EmailVerificationRepository;
 pub use future::RepositoryFuture;
 pub use inventory::InventoryRepository;
 pub use location::LocationRepository;

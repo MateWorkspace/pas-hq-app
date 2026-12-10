@@ -8,10 +8,10 @@ pub mod storage;
 pub use app::{AppContext, AppEnv, AppInfo, CacheBackend, SmtpRelay};
 pub use currency::{CURRENCIES, Currency};
 pub use entity::{
-    AccessClaims, ApiKey, BaseAuth, Inventory, Location, LocationKind, MovementReason,
-    PasswordReset, Permission, Price, Product, ProductImage, ProductSku, ProductSkuImage,
-    ProductVariant, ProductVariantSelection, RefreshClaims, Role, RolePermission, StockMovement,
-    User,
+    AccessClaims, ApiKey, BaseAuth, EmailVerification, Inventory, Location, LocationKind,
+    MovementReason, PasswordReset, Permission, Price, Product, ProductImage, ProductSku,
+    ProductSkuImage, ProductVariant, ProductVariantSelection, RefreshClaims, Role, RolePermission,
+    StockMovement, User,
 };
 pub use error::{
     ApiKeyError, EmailVerificationError, PasswordError, PasswordResetError, RepositoryError,

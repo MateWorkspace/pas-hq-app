@@ -69,7 +69,7 @@ that the schema cannot express. Keep them accurate — several of them (SKU
 identity, price fallback, movement snapshots, cascade semantics) are
 load-bearing.
 
-Eighteen tables, in dependency order:
+Nineteen tables, in dependency order:
 
 | Table                        | Purpose                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -78,6 +78,7 @@ Eighteen tables, in dependency order:
 | `users`                      | Application identities. Exactly one `role_id`. `is_active` gates login; `suspended_until` suspends without deactivating.                   |
 | `role_permission`            | The only source of effective authorization. Unique per `(role_id, permission_id)`.                                                         |
 | `base_auths`                 | Login credentials, one per user: username/password plus optional verified email and phone. Only the bcrypt hash is stored.                 |
+| `email_verifications`        | One active email-verification challenge per user: keyed OTP digest, opaque session id, expiry/sent times, and attempts.                    |
 | `password_resets`            | One active password-reset challenge per user: keyed OTP digest, opaque session id, expiry/sent times, attempts, and verified-at.           |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`. `address` is free text, independent of the coordinates.                           |
@@ -96,12 +97,12 @@ Eighteen tables, in dependency order:
 
 - **One default role.** `uq_roles_is_default` is a partial unique index on
   `is_default` `WHERE is_default = TRUE`.
-- **An email challenge is opaque and expiring.** `base_auths` stores the keyed
-  digest of the active OTP, the verification session the submitted code must
-  name, its expiry and sent-at times, and the failed-attempt count. The four
-  challenge columns are either all null or all set. A send replaces the previous
-  challenge; five failures discard it. Changing or clearing the email address
-  resets verification and removes the challenge.
+- **An email challenge is opaque and expiring.** `email_verifications` stores the
+  keyed digest of the active OTP, the session the submitted code must name, its
+  expiry and sent-at times, and the failed-attempt count. A user has one row; a
+  send replaces it and five failures discard it. Successful verification sets
+  `base_auths.is_email_verified` and deletes the row. Changing or clearing the
+  email address resets verification and removes the challenge.
 - **A password reset is one active challenge per user.** `password_resets` stores
   only the keyed digest and an opaque session id; `verified_at` gates the password
   step, and `expires_at` is extended after verification. A new request replaces

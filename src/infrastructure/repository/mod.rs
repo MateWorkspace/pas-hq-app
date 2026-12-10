@@ -1,5 +1,6 @@
 pub mod api_key;
 pub mod base_auth;
+pub mod email_verification;
 pub mod inventory;
 pub mod location;
 pub mod password_reset;
@@ -20,6 +21,7 @@ mod shared;
 
 pub use api_key::PostgresApiKey;
 pub use base_auth::PostgresBaseAuth;
+pub use email_verification::PostgresEmailVerification;
 pub use inventory::PostgresInventory;
 pub use location::PostgresLocation;
 pub use password_reset::PostgresPasswordReset;

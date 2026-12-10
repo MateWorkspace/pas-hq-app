@@ -418,13 +418,14 @@ use. It mirrors `domain/contracts/validator/`.
   once at ERROR with `error_code` and `reason`; valid input never touches the
   logger.
 
-**Messaging** — `messaging/email_verify/smtp.rs`:
+**Messaging** — `messaging/{smtp,email_verify,password_reset}/`:
 
-- One `SmtpSender` owns the configured `lettre` transports and the
-  `PASHQ_SMTP_FROM` mailbox. `SmtpEmailVerificationMailer` and
-  `SmtpPasswordResetMailer` supply their own subject/body over that shared chain.
-  It tries the primary, falls back only when `PASHQ_SMTP_SERVER_1` is non-empty,
-  and gives each attempt a five-second timeout.
+- `messaging/smtp.rs` owns the configured `lettre` transports and the
+  `PASHQ_SMTP_FROM` mailbox. It tries the primary, falls back only when
+  `PASHQ_SMTP_SERVER_1` is non-empty, and gives each attempt a five-second
+  timeout.
+- `email_verify/` and `password_reset/` each own their template, disabled
+  adapter, and error mapping, over the shared sender. Neither imports the other.
 - Port 465 uses implicit TLS; every other port uses STARTTLS. Credentials are
   per relay and never logged. The disabled mailers report the capability as
   unavailable when no primary is configured.

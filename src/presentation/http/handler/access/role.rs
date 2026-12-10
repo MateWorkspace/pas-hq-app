@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Json,
     extract::{
         Path, Query, State,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::{delete, get, patch},
 };
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::presentation::http::{
     Dependencies,
@@ -21,8 +21,8 @@ use crate::presentation::http::{
             path::IdPath,
         },
         response::{
-            access::{PermissionSlugListResponse, RoleListResponse},
-            error::ApiError,
+            access::{PermissionSlugListResponse, RoleListResponse, RoleResponse},
+            error::{ApiError, ErrorResponse},
             page::PageResponse,
         },
     },
@@ -34,20 +34,37 @@ use super::role_errmap::{
     list_roles_error, revoke_permission_error, update_role_error,
 };
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
-        .route("/v1/roles", get(list_roles).post(create_role))
-        .route("/v1/roles/{id}", patch(update_role).delete(delete_role))
-        .route(
-            "/v1/roles/{id}/permissions",
-            get(get_role_permissions).post(grant_permission),
-        )
-        .route(
-            "/v1/roles/{id}/permissions/{permission_id}",
-            delete(revoke_permission),
-        )
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
+        .routes(routes!(list_roles))
+        .routes(routes!(create_role))
+        .routes(routes!(update_role))
+        .routes(routes!(delete_role))
+        .routes(routes!(get_role_permissions))
+        .routes(routes!(grant_permission))
+        .routes(routes!(revoke_permission))
 }
 
+#[utoipa::path(
+    post,
+    path = "/v1/roles",
+    tag = "Roles",
+    operation_id = "createRole",
+    summary = "Create a role",
+    description = "Requires `role:create`. Error codes: PERMISSION_DENIED, \
+                   ROLE_SLUG_TOO_SHORT, ROLE_SLUG_TOO_LONG, ROLE_SLUG_INVALID, \
+                   ROLE_NAME_TOO_SHORT, ROLE_NAME_TOO_LONG, ROLE_DESCRIPTION_TOO_LONG, \
+                   ROLE_SLUG_TAKEN, ROLE_CONFLICT, ROLE_CREATE_FAILED.",
+    request_body = CreateRoleRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 201, description = "The created role", body = RoleResponse),
+        (status = 400, description = "A field is invalid", body = ErrorResponse),
+        (status = 403, description = "The caller lacks role:create", body = ErrorResponse),
+        (status = 409, description = "The slug is taken or another role conflict occurred", body = ErrorResponse),
+        (status = 500, description = "The role could not be created", body = ErrorResponse)
+    )
+)]
 async fn create_role(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -67,6 +84,27 @@ async fn create_role(
     ))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/v1/roles/{id}",
+    tag = "Roles",
+    operation_id = "updateRole",
+    summary = "Update a role's name, description, or default flag",
+    description = "Requires `role:update`. Error codes: PERMISSION_DENIED, \
+                   ROLE_NAME_TOO_SHORT, ROLE_NAME_TOO_LONG, ROLE_DESCRIPTION_TOO_LONG, \
+                   ROLE_NOT_FOUND, ROLE_CONFLICT, ROLE_UPDATE_FAILED.",
+    params(IdPath),
+    request_body = UpdateRoleRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The updated role", body = RoleResponse),
+        (status = 400, description = "A field is invalid", body = ErrorResponse),
+        (status = 403, description = "The caller lacks role:update", body = ErrorResponse),
+        (status = 404, description = "The role does not exist", body = ErrorResponse),
+        (status = 409, description = "The update conflicts with another role", body = ErrorResponse),
+        (status = 500, description = "The role could not be updated", body = ErrorResponse)
+    )
+)]
 async fn update_role(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -87,6 +125,25 @@ async fn update_role(
     ))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/v1/roles/{id}",
+    tag = "Roles",
+    operation_id = "deleteRole",
+    summary = "Delete a role",
+    description = "Requires `role:delete`. A role still assigned to users is refused. \
+                   Error codes: PERMISSION_DENIED, ROLE_NOT_FOUND, ROLE_IN_USE, \
+                   ROLE_DELETE_FAILED.",
+    params(IdPath),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 204, description = "The role was deleted"),
+        (status = 403, description = "The caller lacks role:delete", body = ErrorResponse),
+        (status = 404, description = "The role does not exist", body = ErrorResponse),
+        (status = 409, description = "The role is still in use", body = ErrorResponse),
+        (status = 500, description = "The role could not be deleted", body = ErrorResponse)
+    )
+)]
 async fn delete_role(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -103,6 +160,23 @@ async fn delete_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/roles",
+    tag = "Roles",
+    operation_id = "listRoles",
+    summary = "List roles",
+    description = "Requires `role:list`. Error codes: PERMISSION_DENIED, \
+                   ROLE_LIST_FAILED.",
+    params(ListRolesQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of roles", body = RoleListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks role:list", body = ErrorResponse),
+        (status = 500, description = "The roles could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_roles(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -130,6 +204,22 @@ async fn list_roles(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/roles/{id}/permissions",
+    tag = "Roles",
+    operation_id = "getRolePermissions",
+    summary = "List the permission slugs granted to a role",
+    description = "Requires `role:list`. Error codes: PERMISSION_DENIED, \
+                   ROLE_PERMISSIONS_FAILED.",
+    params(IdPath),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The role's permission slugs", body = PermissionSlugListResponse),
+        (status = 403, description = "The caller lacks role:list", body = ErrorResponse),
+        (status = 500, description = "The grants could not be read", body = ErrorResponse)
+    )
+)]
 async fn get_role_permissions(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -146,6 +236,26 @@ async fn get_role_permissions(
     Ok(Json(PermissionSlugListResponse { data: slugs }))
 }
 
+#[utoipa::path(
+    post,
+    path = "/v1/roles/{id}/permissions",
+    tag = "Roles",
+    operation_id = "grantRolePermission",
+    summary = "Grant one permission to a role",
+    description = "Requires `role:grant`. Error codes: PERMISSION_DENIED, \
+                   PERMISSION_ALREADY_GRANTED, ROLE_NOT_FOUND, PERMISSION_NOT_FOUND, \
+                   PERMISSION_GRANT_FAILED.",
+    params(IdPath),
+    request_body = GrantPermissionRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 204, description = "The grant was added"),
+        (status = 403, description = "The caller lacks role:grant", body = ErrorResponse),
+        (status = 404, description = "The role or permission does not exist", body = ErrorResponse),
+        (status = 409, description = "The permission is already granted", body = ErrorResponse),
+        (status = 500, description = "The grant could not be added", body = ErrorResponse)
+    )
+)]
 async fn grant_permission(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -164,6 +274,23 @@ async fn grant_permission(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    delete,
+    path = "/v1/roles/{id}/permissions/{permission_id}",
+    tag = "Roles",
+    operation_id = "revokeRolePermission",
+    summary = "Revoke one permission from a role",
+    description = "Requires `role:grant`. Error codes: PERMISSION_DENIED, \
+                   PERMISSION_GRANT_NOT_FOUND, PERMISSION_REVOKE_FAILED.",
+    params(RolePermissionPath),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 204, description = "The grant was removed"),
+        (status = 403, description = "The caller lacks role:grant", body = ErrorResponse),
+        (status = 404, description = "The role, permission, or grant does not exist", body = ErrorResponse),
+        (status = 500, description = "The grant could not be removed", body = ErrorResponse)
+    )
+)]
 async fn revoke_permission(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -193,7 +320,8 @@ async fn revoke_permission(
 /// `permission_id` and no `id`, so axum rejected every revoke with
 /// `REQUEST_PATH_INVALID` before the handler ran. Field names must match the
 /// route's parameter names for the same reason.
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[derive(utoipa::ToSchema, utoipa::IntoParams, Clone, Copy, Debug, serde::Deserialize)]
+#[into_params(parameter_in = Path)]
 pub struct RolePermissionPath {
     pub id: i64,
     pub permission_id: i64,

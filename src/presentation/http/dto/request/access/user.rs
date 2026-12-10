@@ -9,12 +9,15 @@ use crate::domain::usecases::access::{
 ///
 /// Paging is declared here instead of flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize `flatten`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct ListPermissionsQuery {
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 
@@ -27,7 +30,7 @@ impl ListPermissionsQuery {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateUserRequest {
     pub role_id: i64,
@@ -63,13 +66,13 @@ const fn default_active() -> bool {
     true
 }
 
-#[derive(Deserialize)]
+#[derive(utoipa::ToSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResetPasswordRequest {
     pub new_password: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateUserRequest {
     pub role_id: Option<i64>,
@@ -116,14 +119,17 @@ impl UpdateUserRequest {
 ///
 /// Paging is declared here instead of flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize `flatten`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct ListUsersQuery {
     pub role_id: Option<i64>,
     pub is_active: Option<bool>,
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 

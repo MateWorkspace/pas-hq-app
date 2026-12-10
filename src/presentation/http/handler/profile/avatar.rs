@@ -1,26 +1,31 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Json,
     extract::{Multipart, State},
     http::StatusCode,
     response::IntoResponse,
-    routing::put,
 };
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::presentation::http::{
     Dependencies,
-    dto::response::{error::ApiError, profile::AvatarResponse},
+    dto::{
+        request::profile::AvatarUploadRequest,
+        response::{
+            error::{ApiError, ErrorResponse},
+            profile::AvatarResponse,
+        },
+    },
     middleware::RequestContext,
 };
 
 use super::profile_errmap::{remove_avatar_error, upload_avatar_error};
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new().route(
-        "/v1/profile/avatar",
-        put(upload_avatar).delete(remove_avatar),
-    )
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
+        .routes(routes!(upload_avatar))
+        .routes(routes!(remove_avatar))
 }
 
 /// Ceiling on the whole multipart body.
@@ -30,6 +35,25 @@ pub(crate) fn routes() -> Router<Arc<Dependencies>> {
 /// before it is buffered.
 const MAX_BODY_BYTES: usize = 6 * 1024 * 1024;
 
+#[utoipa::path(
+    put,
+    path = "/v1/profile/avatar",
+    tag = "Profile",
+    operation_id = "uploadAvatar",
+    summary = "Replace the caller's profile picture",
+    description = "Multipart with a required `avatar` part (JPEG or PNG, decoded at \
+                   most 5 MiB). The returned URL is presigned and short-lived. Error \
+                   codes: AVATAR_INVALID, AUTHENTICATION_REQUIRED, AVATAR_UNAVAILABLE, \
+                   AVATAR_UPLOAD_FAILED.",
+    request_body(content = AvatarUploadRequest, content_type = "multipart/form-data"),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The new picture's URL", body = AvatarResponse),
+        (status = 400, description = "The image is missing or invalid, or storage is unavailable", body = ErrorResponse),
+        (status = 401, description = "No authenticated caller", body = ErrorResponse),
+        (status = 500, description = "The picture could not be stored", body = ErrorResponse)
+    )
+)]
 async fn upload_avatar(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -78,6 +102,22 @@ async fn upload_avatar(
     Ok(Json(AvatarResponse { url: result.url }))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/v1/profile/avatar",
+    tag = "Profile",
+    operation_id = "removeAvatar",
+    summary = "Remove the caller's profile picture",
+    description = "Error codes: AUTHENTICATION_REQUIRED, AVATAR_UNAVAILABLE, \
+                   AVATAR_REMOVE_FAILED.",
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 204, description = "The picture was removed"),
+        (status = 400, description = "Storage is unavailable", body = ErrorResponse),
+        (status = 401, description = "No authenticated caller", body = ErrorResponse),
+        (status = 500, description = "The picture could not be removed", body = ErrorResponse)
+    )
+)]
 async fn remove_avatar(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,

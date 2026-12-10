@@ -529,7 +529,8 @@ one usecase, and maps the result. No business rules, no repository access, no
 duplicate logging.
 
 ```
-routes.rs            Router assembly, public vs protected groups, 404/405
+routes.rs            Router assembly, public vs protected groups, 404/405, CORS
+openapi.rs           OpenAPI document seed: info, tags, security schemes
 mod.rs               Dependencies (one Arc<dyn Usecase> per trait)
 middleware/
   header.rs          single_header: at most once, non-blank ASCII
@@ -559,6 +560,9 @@ handler/<group>/     <resource>.rs + <resource>_errmap.rs
   `FromRequestParts`. A missing context is a loud 500, not an empty context.
 - A panic anywhere in a handler becomes a safe 500 through `CatchPanicLayer`.
   The body limit is 1 MiB.
+- Cross-origin browser access is opt-in through `PASHQ_HTTP_CORS_ORIGINS`. The
+  CORS layer is **outermost**, so `OPTIONS` preflights are answered before the
+  auth middleware; the public docs page is the only intended caller.
 
 **DTOs.** Request structs derive `Deserialize`, reject unknown fields where
 possible, and implement `From` into the usecase request. Response structs derive
@@ -598,10 +602,33 @@ This keeps every mapping traceable to a single call site.
 `IntoResponse`; it also converts the Axum `Json`/`Path`/`Query` rejections into
 400s.
 
+**OpenAPI.** The presentation layer is also the documentation source.
+
+- Handler modules return `OpenApiRouter` and register each operation with
+  `routes!(handler)`. The `#[utoipa::path]` attribute on that same handler supplies
+  the method, path, tag, parameters, request body, responses, and security. There
+  is no second route table to drift from the served routes.
+- `openapi.rs` seeds the document with tags, the `bearer` and `x-api-key` schemes,
+  and the runtime public gateway URL from `PASHQ_PUBLIC_API_BASE_URL`.
+- `GET /v1/openapi.json` is public and serves the generated document. The app
+  serves **only** the document; the dashboard owns the rendered reference.
+- DTOs derive `ToSchema`; list/query DTOs also derive `IntoParams`. Path structs
+  set `parameter_in = Path`, query structs set `parameter_in = Query`, and fields
+  with defaults carry `#[param(required = false, default = ...)]`.
+- Every protected operation declares both credential schemes as alternatives:
+  `security(("bearer" = []), ("apiKey" = []))`. Public operations declare none.
+- `tests/unit/presentation/openapi.rs` pins all 87 business operations and checks
+  operation ids, summaries, tags, responses, query/path locations, multipart
+  schemas, and CORS behavior. Add a route through `routes!`; do not add `.route`
+  directly for a `/v1` handler.
+- The public gateway URL is the server clients use; the app's own HTTP address is
+  never documented. The dashboard fetches the document server-side.
+
 **Current routes** (all under `/v1`):
 
 ```
 GET    /version                      (public: build name and version only)
+GET    /openapi.json                 (public: generated OpenAPI document)
 
 POST   /auth/sign-in                 POST   /auth/refresh
 POST   /auth/password-reset          POST   /auth/password-reset/resend
@@ -892,6 +919,8 @@ list.
 | `PASHQ_PASSWORD_RESET_OTP_RESEND_AFTER` | `30s`                | minimum wait before another reset send                              |
 | `PASHQ_HTTP_ADDR`                   | `0.0.0.0:8080`           | socket address                                                      |
 | `PASHQ_SHUTDOWN_TIMEOUT_MS`         | `15000`                  | positive milliseconds                                               |
+| `PASHQ_PUBLIC_API_BASE_URL`         | —                        | public gateway base included as the OpenAPI `servers` entry          |
+| `PASHQ_HTTP_CORS_ORIGINS`           | —                        | comma-separated exact browser origins for the public docs page      |
 
 Avatar storage, all optional. `PASHQ_S3_URI` decides whether avatars are
 enabled; the rest are required once it is set.

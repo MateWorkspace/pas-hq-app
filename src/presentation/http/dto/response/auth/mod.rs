@@ -8,7 +8,7 @@ use crate::domain::usecases::auth::session::{SessionSnapshot, SessionTokens, Ses
 ///
 /// Tokens are issued once; the snapshot travels with them so a client needs no
 /// follow-up request.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct SessionResponse {
     pub access_token: String,
     pub refresh_token: String,
@@ -17,13 +17,13 @@ pub struct SessionResponse {
 }
 
 /// The body returned by `GET /v1/auth/me`: who the caller is right now.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct WhoamiResponse {
     pub user: SessionUserResponse,
     pub permissions: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct SessionUserResponse {
     pub id: i64,
     pub name: String,

@@ -6,7 +6,7 @@ use crate::domain::models::AppInfo;
 ///
 /// Exposes only the crate name and version, both of which are compile-time
 /// metadata from `Cargo.toml`. Nothing environment-specific is included.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Copy, Debug, Serialize)]
 pub struct VersionResponse {
     pub name: &'static str,
     pub version: &'static str,

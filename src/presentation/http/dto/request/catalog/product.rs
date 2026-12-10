@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::domain::usecases::catalog::product::{CreateProduct, ListProducts, UpdateProduct};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateProductRequest {
     pub brand: String,
@@ -41,7 +41,7 @@ impl From<CreateProductRequest> for CreateProduct {
 /// column alone, `null` clears it, and a string sets it. `Option<String>` alone
 /// could not tell "cleared" from "not mentioned". The barcode lives on the SKU and
 /// is edited there.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateProductRequest {
     pub brand: Option<String>,
@@ -83,7 +83,8 @@ where
 ///
 /// Paging is declared here instead of flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize `flatten`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct ListProductsQuery {
     pub brand_contains: Option<String>,
     /// One term matched against the model, the brand, the manufacturer, the code,
@@ -91,8 +92,10 @@ pub struct ListProductsQuery {
     /// product from the same box that takes a name.
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 

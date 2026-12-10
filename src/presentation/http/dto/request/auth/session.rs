@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::domain::usecases::auth::{RefreshInput, SignInInput};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SignInRequest {
     pub username: String,
@@ -18,7 +18,7 @@ impl From<SignInRequest> for SignInInput {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RefreshRequest {
     pub refresh_token: String,

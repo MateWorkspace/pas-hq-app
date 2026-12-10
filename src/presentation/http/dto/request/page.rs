@@ -7,11 +7,14 @@ use crate::domain::usecases::Page;
 /// List queries declare these fields directly rather than flattening this struct:
 /// the query extractor uses `serde_urlencoded`, which cannot deserialize
 /// `flatten`. Keeping the bounds here means every endpoint clamps identically.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Copy, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct PageQuery {
     #[serde(default = "default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 

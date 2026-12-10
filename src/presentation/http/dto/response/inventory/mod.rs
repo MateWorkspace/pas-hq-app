@@ -4,7 +4,7 @@ use crate::domain::models::entity::{Inventory, Location, StockMovement};
 
 use super::{model::AuditResponse, page::PageResponse};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct InventoryResponse {
     pub id: i64,
     pub location_id: i64,
@@ -13,13 +13,13 @@ pub struct InventoryResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct InventoryListResponse {
     pub data: Vec<InventoryResponse>,
     pub page: PageResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct MovementResponse {
     pub id: i64,
     pub sku_id: Option<i64>,
@@ -33,13 +33,13 @@ pub struct MovementResponse {
     pub created_at: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct MovementListResponse {
     pub data: Vec<MovementResponse>,
     pub page: PageResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct LocationResponse {
     pub id: i64,
     pub kind: String,
@@ -52,7 +52,7 @@ pub struct LocationResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct LocationListResponse {
     pub data: Vec<LocationResponse>,
     pub page: PageResponse,

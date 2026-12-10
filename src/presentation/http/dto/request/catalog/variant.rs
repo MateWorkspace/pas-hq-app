@@ -4,7 +4,7 @@ use crate::domain::usecases::catalog::variant::{
     CreateSelection, CreateVariant, UpdateSelection, UpdateVariant,
 };
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateVariantRequest {
     pub product_id: i64,
@@ -24,7 +24,7 @@ impl From<CreateVariantRequest> for CreateVariant {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateVariantRequest {
     pub name: Option<String>,
@@ -39,7 +39,7 @@ impl UpdateVariantRequest {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateSelectionRequest {
     pub product_variant_id: i64,
@@ -62,7 +62,7 @@ impl From<CreateSelectionRequest> for CreateSelection {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateSelectionRequest {
     pub name: Option<String>,

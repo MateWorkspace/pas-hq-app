@@ -12,12 +12,15 @@ use crate::{
 ///
 /// Limits are declared flat here rather than flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize flattened structs.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct ListApiKeysQuery {
     #[serde(default)]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
     pub name_contains: Option<String>,
 }
@@ -34,7 +37,7 @@ impl ListApiKeysQuery {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateOwnApiKeyRequest {
     pub name: String,
@@ -51,7 +54,7 @@ impl From<CreateOwnApiKeyRequest> for CreateOwnApiKey {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateApiKeyRequest {
     pub user_id: i64,
@@ -70,7 +73,7 @@ impl From<CreateApiKeyRequest> for CreateApiKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetActiveRequest {
     pub is_active: bool,

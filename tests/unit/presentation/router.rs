@@ -32,7 +32,7 @@ use pas_hq_app::{
             },
         },
     },
-    presentation::http::{Dependencies, router},
+    presentation::http::{Dependencies, HttpConfig, router},
 };
 use tower::ServiceExt;
 
@@ -896,9 +896,9 @@ impl PasswordReset for StubPasswordReset {
 pub(crate) fn stub_app() -> axum::Router {
     router(
         stub_dependencies(),
-        pas_hq_app::domain::models::AppInfo {
-            name: "pas-hq-app",
-            version: "0.1.0-test",
+        HttpConfig {
+            public_api_base_url: "https://api.example.test/api".to_owned(),
+            cors_origins: vec!["http://localhost:12836".to_owned()],
         },
     )
 }
@@ -913,6 +913,10 @@ pub(crate) fn stub_dependencies() -> Dependencies {
     );
 
     Dependencies {
+        app_info: pas_hq_app::domain::models::AppInfo {
+            name: "pas-hq-app",
+            version: "0.1.0-test",
+        },
         create_app_context: Arc::new(StubContext { logger }),
         session: Arc::new(StubSession),
         password_reset: Arc::new(StubPasswordReset),

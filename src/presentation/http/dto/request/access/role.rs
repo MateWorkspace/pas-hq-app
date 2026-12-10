@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::domain::usecases::access::role::{CreateRole, GrantPermission, ListRoles, UpdateRole};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRoleRequest {
     pub slug: String,
@@ -24,7 +24,7 @@ impl From<CreateRoleRequest> for CreateRole {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateRoleRequest {
     pub name: Option<String>,
@@ -47,13 +47,16 @@ impl UpdateRoleRequest {
 ///
 /// Paging is declared here instead of flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize `flatten`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct ListRolesQuery {
     pub is_default: Option<bool>,
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 
@@ -67,7 +70,7 @@ impl ListRolesQuery {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GrantPermissionRequest {
     pub permission_id: i64,

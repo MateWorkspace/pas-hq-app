@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Json,
     extract::{
         Path, Query, State,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::{get, patch},
 };
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::presentation::http::{
     Dependencies,
@@ -22,8 +22,8 @@ use crate::presentation::http::{
             path::IdPath,
         },
         response::{
-            catalog::{CurrencyChangeResponse, ProductListResponse},
-            error::ApiError,
+            catalog::{CurrencyChangeResponse, ProductListResponse, ProductResponse},
+            error::{ApiError, ErrorResponse},
             page::PageResponse,
         },
     },
@@ -38,18 +38,39 @@ use super::{
     },
 };
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
-        .route("/v1/products", get(list_products).post(create_product))
-        .route(
-            "/v1/products/{id}",
-            get(get_product)
-                .patch(update_product)
-                .delete(delete_product),
-        )
-        .route("/v1/products/{id}/currency", patch(change_product_currency))
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
+        .routes(routes!(list_products))
+        .routes(routes!(create_product))
+        .routes(routes!(get_product))
+        .routes(routes!(update_product))
+        .routes(routes!(delete_product))
+        .routes(routes!(change_product_currency))
 }
 
+#[utoipa::path(
+    post,
+    path = "/v1/products",
+    tag = "Products",
+    operation_id = "createProduct",
+    summary = "Create a product",
+    description = "Requires `product:create`. `code` is required and catalog-unique. \
+                   A new product starts undescribed and in IDR unless a supported \
+                   currency is supplied. Error codes: PERMISSION_DENIED, \
+                   PRODUCT_BRAND_REQUIRED, PRODUCT_MODEL_REQUIRED, \
+                   PRODUCT_MANUFACTURER_REQUIRED, PRODUCT_DESCRIPTION_TOO_LONG, \
+                   PRODUCT_CODE_INVALID, PRODUCT_CODE_REQUIRED, PRODUCT_CURRENCY_INVALID, \
+                   PRODUCT_ALREADY_EXISTS, PRODUCT_CODE_CONFLICT, PRODUCT_CREATE_FAILED.",
+    request_body = CreateProductRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 201, description = "The created product", body = ProductResponse),
+        (status = 400, description = "A field is invalid", body = ErrorResponse),
+        (status = 403, description = "The caller lacks product:create", body = ErrorResponse),
+        (status = 409, description = "The brand/model/manufacturer or code already exists", body = ErrorResponse),
+        (status = 500, description = "The product could not be created", body = ErrorResponse)
+    )
+)]
 async fn create_product(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -71,6 +92,28 @@ async fn create_product(
     ))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/v1/products/{id}",
+    tag = "Products",
+    operation_id = "updateProduct",
+    summary = "Update a product's identity or description",
+    description = "Requires `product:update`. `code` is tri-state: absent leaves it \
+                   alone, null clears it (refused), a string sets it. Currency is not \
+                   accepted here; use PATCH /v1/products/{id}/currency. Error codes \
+                   include PRODUCT_NOT_FOUND and the product field codes.",
+    params(IdPath),
+    request_body = UpdateProductRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The updated product with its cover URL", body = ProductResponse),
+        (status = 400, description = "A field is invalid", body = ErrorResponse),
+        (status = 403, description = "The caller lacks product:update", body = ErrorResponse),
+        (status = 404, description = "The product does not exist", body = ErrorResponse),
+        (status = 409, description = "The update conflicts with another product", body = ErrorResponse),
+        (status = 500, description = "The product could not be updated", body = ErrorResponse)
+    )
+)]
 async fn update_product(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -99,6 +142,29 @@ async fn update_product(
     Ok(Json(response))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/v1/products/{id}/currency",
+    tag = "Products",
+    operation_id = "changeProductCurrency",
+    summary = "Change a product's currency and convert every price",
+    description = "Requires `price:set`. Fetches a cached daily reference rate and \
+                   rewrites every global and site price in one transaction, rounded to \
+                   the target's minor units. A product with no prices skips the rate. \
+                   Error codes: PERMISSION_DENIED, PRODUCT_CURRENCY_INVALID, \
+                   PRODUCT_NOT_FOUND, EXCHANGE_RATE_UNAVAILABLE, CURRENCY_CHANGE_FAILED.",
+    params(IdPath),
+    request_body = ChangeProductCurrencyRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The updated product and the conversion, if any", body = CurrencyChangeResponse),
+        (status = 400, description = "The currency is not supported", body = ErrorResponse),
+        (status = 403, description = "The caller lacks price:set", body = ErrorResponse),
+        (status = 404, description = "The product does not exist", body = ErrorResponse),
+        (status = 503, description = "No reference rate is available", body = ErrorResponse),
+        (status = 500, description = "The conversion failed", body = ErrorResponse)
+    )
+)]
 async fn change_product_currency(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -125,6 +191,25 @@ async fn change_product_currency(
     ))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/v1/products/{id}",
+    tag = "Products",
+    operation_id = "deleteProduct",
+    summary = "Delete a product and its catalog rows",
+    description = "Requires `product:delete`. Cascades variants, SKUs, prices, \
+                   inventories, and image rows; image objects are purged after commit. \
+                   Stock movements survive. Error codes: PERMISSION_DENIED, \
+                   PRODUCT_NOT_FOUND, PRODUCT_DELETE_FAILED.",
+    params(IdPath),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 204, description = "The product was deleted"),
+        (status = 403, description = "The caller lacks product:delete", body = ErrorResponse),
+        (status = 404, description = "The product does not exist", body = ErrorResponse),
+        (status = 500, description = "The product could not be deleted", body = ErrorResponse)
+    )
+)]
 async fn delete_product(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -141,6 +226,25 @@ async fn delete_product(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/products",
+    tag = "Products",
+    operation_id = "listProducts",
+    summary = "List products",
+    description = "Requires `product:list`. Search matches model, brand, \
+                   manufacturer, and code. Each row carries a presigned cover URL \
+                   when one exists. Error codes: PERMISSION_DENIED, \
+                   PRODUCT_LIST_FAILED.",
+    params(ListProductsQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of products", body = ProductListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks product:list", body = ErrorResponse),
+        (status = 500, description = "The products could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_products(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -184,6 +288,24 @@ async fn list_products(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/products/{id}",
+    tag = "Products",
+    operation_id = "getProduct",
+    summary = "Read one product",
+    description = "Requires `product:get`. The response includes a presigned cover \
+                   URL when one exists. Error codes: PERMISSION_DENIED, \
+                   PRODUCT_NOT_FOUND, PRODUCT_READ_FAILED.",
+    params(IdPath),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The product", body = ProductResponse),
+        (status = 403, description = "The caller lacks product:get", body = ErrorResponse),
+        (status = 404, description = "The product does not exist", body = ErrorResponse),
+        (status = 500, description = "The product could not be read", body = ErrorResponse)
+    )
+)]
 async fn get_product(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,

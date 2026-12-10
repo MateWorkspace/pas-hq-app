@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// A safe wire error. The message is always written for the caller; internal
 /// details stay in the application logs.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ErrorResponse {
     pub code: String,
     pub message: String,

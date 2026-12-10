@@ -12,7 +12,7 @@ use crate::domain::{
 
 use super::{model::AuditResponse, page::PageResponse};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ProductResponse {
     pub id: i64,
     pub brand: String,
@@ -31,13 +31,13 @@ pub struct ProductResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ProductListResponse {
     pub data: Vec<ProductResponse>,
     pub page: PageResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct VariantResponse {
     pub id: i64,
     pub product_id: i64,
@@ -45,7 +45,7 @@ pub struct VariantResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct SelectionResponse {
     pub id: i64,
     pub product_variant_id: i64,
@@ -54,7 +54,7 @@ pub struct SelectionResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct SkuResponse {
     pub id: i64,
     pub product_id: i64,
@@ -69,7 +69,7 @@ pub struct SkuResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct PriceResponse {
     pub id: i64,
     pub sku_id: i64,
@@ -79,7 +79,7 @@ pub struct PriceResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct RegenerationPlanResponse {
     pub created_keys: Vec<String>,
     pub removed_skus: Vec<RemovedSkuResponse>,
@@ -87,7 +87,7 @@ pub struct RegenerationPlanResponse {
     pub destroys_stock: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct RemovedSkuResponse {
     pub sku_id: i64,
     pub selection_key: String,
@@ -169,7 +169,7 @@ pub(crate) fn regeneration_plan(value: SkuRegenerationPlan) -> RegenerationPlanR
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ImageResponse {
     pub id: i64,
     /// Presigned and short-lived; `None` when object storage is not configured.
@@ -178,7 +178,7 @@ pub struct ImageResponse {
     pub position: i32,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ImageListResponse {
     pub data: Vec<ImageResponse>,
 }
@@ -192,7 +192,7 @@ pub(crate) fn image(value: crate::domain::usecases::catalog::image::ImageView) -
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct CurrencyResponse {
     pub code: &'static str,
     pub name: &'static str,
@@ -200,7 +200,7 @@ pub struct CurrencyResponse {
     pub minor_units: u32,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ExchangeRateResponse {
     pub from: String,
     pub to: String,
@@ -210,13 +210,13 @@ pub struct ExchangeRateResponse {
     pub source: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct CurrencyChangeResponse {
     pub product: ProductResponse,
     pub conversion: Option<ConversionResponse>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ConversionResponse {
     pub from: String,
     pub to: String,

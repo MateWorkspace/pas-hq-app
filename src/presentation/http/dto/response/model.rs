@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 /// Timestamps are always rendered as RFC 3339 in UTC.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct AuditResponse {
     pub created_at: String,
     pub updated_at: Option<String>,

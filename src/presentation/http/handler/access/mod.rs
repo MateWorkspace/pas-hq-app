@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::Router;
+use utoipa_axum::router::OpenApiRouter;
 
 use crate::presentation::http::Dependencies;
 
@@ -13,8 +13,8 @@ pub(crate) mod role_errmap;
 pub(crate) mod user;
 pub(crate) mod user_errmap;
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
         .merge(role::routes())
         .merge(permission::routes())
         .merge(user::routes())

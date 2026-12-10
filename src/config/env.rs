@@ -41,6 +41,8 @@ const AUTH_BCRYPT_COST: &str = "PASHQ_AUTH_BCRYPT_COST";
 const AUTH_API_KEY_CACHE_TTL: &str = "PASHQ_AUTH_API_KEY_CACHE_TTL_MS";
 const HTTP_ADDR: &str = "PASHQ_HTTP_ADDR";
 const SHUTDOWN_TIMEOUT: &str = "PASHQ_SHUTDOWN_TIMEOUT_MS";
+const PUBLIC_API_BASE_URL: &str = "PASHQ_PUBLIC_API_BASE_URL";
+const HTTP_CORS_ORIGINS: &str = "PASHQ_HTTP_CORS_ORIGINS";
 const S3_URI: &str = "PASHQ_S3_URI";
 const S3_ACCESS_KEY: &str = "PASHQ_S3_ACCESS_KEY";
 const S3_SECRET_KEY: &str = "PASHQ_S3_SECRET_KEY";
@@ -238,6 +240,8 @@ fn from_sources(
     let shutdown_timeout = duration(SHUTDOWN_TIMEOUT, get(SHUTDOWN_TIMEOUT, Some("15000"))?)?;
 
     let http_addr = address(HTTP_ADDR, get(HTTP_ADDR, Some("0.0.0.0:8080"))?)?;
+    let public_api_base_url = public_url(PUBLIC_API_BASE_URL, get(PUBLIC_API_BASE_URL, Some(""))?)?;
+    let http_cors_origins = cors_origins(HTTP_CORS_ORIGINS, get(HTTP_CORS_ORIGINS, Some(""))?)?;
 
     let s3_uri = get(S3_URI, Some(""))?;
     let s3_enabled = !s3_uri.trim().is_empty();
@@ -387,6 +391,8 @@ fn from_sources(
         password_reset_otp_resend_after,
         http_addr,
         shutdown_timeout,
+        public_api_base_url,
+        http_cors_origins,
         s3_uri,
         s3_access_key,
         s3_secret_key,
@@ -398,6 +404,72 @@ fn from_sources(
         s3_product_prefix,
         s3_presign_ttl: duration(S3_PRESIGN_TTL, get(S3_PRESIGN_TTL, Some("3600000"))?)?,
     })
+}
+
+/// An optional absolute public URL with an optional path, such as a gateway base.
+fn public_url(name: &'static str, value: String) -> Result<String, LoadError> {
+    if value.trim().is_empty() {
+        return Ok(String::new());
+    }
+
+    let parsed = Url::parse(value.trim()).map_err(|_| LoadError::Variable {
+        name,
+        reason: "must be an absolute http(s) URL such as https://example.test/api",
+    })?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || parsed.cannot_be_a_base()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err(LoadError::Variable {
+            name,
+            reason: "must be an absolute http(s) URL such as https://example.test/api",
+        });
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err(LoadError::Variable {
+            name,
+            reason: "must not carry a query or fragment",
+        });
+    }
+
+    Ok(parsed.as_str().trim_end_matches('/').to_owned())
+}
+
+/// A comma-separated list of exact browser origins, normalised to scheme + host.
+fn cors_origins(name: &'static str, value: String) -> Result<Vec<String>, LoadError> {
+    let mut origins = Vec::new();
+    for raw in value.split(',') {
+        let raw = raw.trim();
+        if raw.is_empty() {
+            continue;
+        }
+
+        let parsed = Url::parse(raw).map_err(|_| LoadError::Variable {
+            name,
+            reason: "must be comma-separated absolute origins such as https://example.test",
+        })?;
+        if !matches!(parsed.scheme(), "http" | "https")
+            || parsed.host_str().is_none()
+            || parsed.path() != "/"
+            || parsed.query().is_some()
+            || parsed.fragment().is_some()
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+        {
+            return Err(LoadError::Variable {
+                name,
+                reason: "must be comma-separated absolute origins such as https://example.test",
+            });
+        }
+
+        let origin = parsed.origin().ascii_serialization();
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
+    }
+    Ok(origins)
 }
 
 /// Parse a strict boolean flag.
@@ -993,6 +1065,30 @@ mod tests {
         );
         assert!(human_duration(EMAIL_VERIF_OTP_EXPIRY, "0s".into()).is_err());
         assert!(human_duration(EMAIL_VERIF_OTP_EXPIRY, "five minutes".into()).is_err());
+    }
+
+    #[test]
+    fn the_public_api_base_keeps_its_path_and_drops_a_trailing_slash() {
+        assert_eq!(
+            public_url(PUBLIC_API_BASE_URL, " https://gateway.test/api/ ".into()).unwrap(),
+            "https://gateway.test/api"
+        );
+        assert_eq!(public_url(PUBLIC_API_BASE_URL, "".into()).unwrap(), "");
+        assert!(public_url(PUBLIC_API_BASE_URL, "gateway.test/api".into()).is_err());
+    }
+
+    #[test]
+    fn cors_origins_are_normalised_and_deduplicated() {
+        let origins = cors_origins(
+            HTTP_CORS_ORIGINS,
+            "https://pas.dhonan.my.id, http://localhost:12836, https://pas.dhonan.my.id/".into(),
+        )
+        .unwrap();
+        assert_eq!(
+            origins,
+            vec!["https://pas.dhonan.my.id", "http://localhost:12836"]
+        );
+        assert!(cors_origins(HTTP_CORS_ORIGINS, "https://example.test/path".into()).is_err());
     }
 
     #[test]

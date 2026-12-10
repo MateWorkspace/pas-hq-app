@@ -4,7 +4,7 @@ use crate::domain::usecases::profile::{
     account::UpdateAccount, email_verify::VerifyEmail, password::ChangePasswordInput,
 };
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 /// Fields left `null` or absent are unchanged.
 ///
@@ -34,7 +34,7 @@ impl From<UpdateAccountRequest> for UpdateAccount {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChangePasswordRequest {
     pub current_password: String,
@@ -50,7 +50,17 @@ impl From<ChangePasswordRequest> for ChangePasswordInput {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+/// The multipart body accepted by the avatar upload.
+///
+/// The handler reads the part directly; this schema exists only for the document.
+#[derive(utoipa::ToSchema)]
+pub struct AvatarUploadRequest {
+    /// JPEG or PNG, decoded at most 5 MiB.
+    #[schema(value_type = String, format = Binary)]
+    pub avatar: String,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VerifyEmailRequest {
     pub session_id: String,

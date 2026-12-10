@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::Router;
+use utoipa_axum::router::OpenApiRouter;
 
 use crate::presentation::http::Dependencies;
 
@@ -17,8 +17,8 @@ pub(crate) mod sku_errmap;
 pub(crate) mod variant;
 pub(crate) mod variant_errmap;
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
         .merge(currency::routes())
         .merge(product::routes())
         .merge(variant::routes())

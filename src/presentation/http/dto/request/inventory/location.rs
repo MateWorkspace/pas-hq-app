@@ -5,7 +5,7 @@ use crate::domain::{
     usecases::location::manage::{CreateLocation, ListLocations, UpdateLocation},
 };
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateLocationRequest {
     pub kind: String,
@@ -36,7 +36,7 @@ impl CreateLocationRequest {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateLocationRequest {
     pub kind: Option<String>,
@@ -75,15 +75,18 @@ impl UpdateLocationRequest {
 ///
 /// Paging is declared here instead of flattened from `PageQuery`: the query
 /// extractor uses `serde_urlencoded`, which cannot deserialize `flatten`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
+#[into_params(parameter_in = Query)]
 pub struct ListLocationsQuery {
     pub kind: Option<String>,
     pub is_active: Option<bool>,
     /// Matched against the name **and** the address.
     pub name_contains: Option<String>,
     #[serde(default = "crate::presentation::http::dto::request::page::default_limit")]
+    #[param(required = false, default = 10)]
     pub limit: u32,
     #[serde(default)]
+    #[param(required = false, default = 0)]
     pub offset: u32,
 }
 

@@ -113,7 +113,7 @@ async fn run(
 
     let infrastructure = infrastructure::build(&drivers, env);
     let application = application::build(infrastructure, logger.clone(), env);
-    let presentation = presentation::build(&application, app_info);
+    let presentation = presentation::build(&application, app_info, env);
 
     let serving = async {
         apply_schema(&drivers.pool).await?;

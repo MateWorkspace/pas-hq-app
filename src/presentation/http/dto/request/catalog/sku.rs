@@ -7,7 +7,7 @@ use crate::domain::usecases::catalog::sku::{RegenerateProductSkusInput, UpdateSk
 /// The dialog sends code and barcode together; the row's toggle sends only
 /// `is_active`, which is why that field is optional and the other two are written
 /// as given (a missing one clears it).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateSkuRequest {
     /// Absent leaves the code alone; a string sets it. `null` is refused downstream.
@@ -40,10 +40,12 @@ impl UpdateSkuRequest {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct RegenerateQuery {
     #[serde(default)]
+    #[param(required = false, default = false)]
     pub dry_run: bool,
 }
 

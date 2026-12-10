@@ -12,7 +12,7 @@ use super::model::AuditResponse;
 /// Carries the credential record beside the identity, because the account page
 /// shows the username and contact fields and should not need a second request for
 /// them. `avatar_url` is presigned and short-lived; it is never stored.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct AccountResponse {
     pub id: i64,
     pub role_id: i64,
@@ -29,7 +29,7 @@ pub struct AccountResponse {
 ///
 /// Written field by field rather than derived from `BaseAuth`: that entity holds
 /// `password_hash`, and deriving `Serialize` on it would put the hash on the wire.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct AccountCredentialsResponse {
     pub username: String,
     pub email: Option<String>,
@@ -65,14 +65,14 @@ pub(crate) fn account(
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct AvatarResponse {
     /// Presigned, short-lived, and regenerated on every upload.
     pub url: String,
 }
 
 /// The code that was sent and the two server-owned clocks the page counts down.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct EmailVerificationChallengeResponse {
     pub email: String,
     pub session_id: String,

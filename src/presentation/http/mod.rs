@@ -5,13 +5,24 @@ pub use routes::router;
 pub mod dto;
 pub(crate) mod handler;
 pub(crate) mod middleware;
+pub mod openapi;
 
 use std::sync::Arc;
 
 pub use crate::presentation::http::middleware::RequestContext;
 
+/// HTTP-only settings that are not usecase dependencies.
+pub struct HttpConfig {
+    /// Public gateway base, used as the OpenAPI `servers` entry.
+    pub public_api_base_url: String,
+    /// Exact browser origins allowed to call the API, for the public docs page.
+    pub cors_origins: Vec<String>,
+}
+
 /// Usecase dependencies supplied by composition.
 pub struct Dependencies {
+    /// Compiled service metadata, also served by `GET /v1/version`.
+    pub app_info: crate::domain::models::AppInfo,
     pub create_app_context: Arc<dyn crate::domain::usecases::misc::CreateAppContext>,
     pub session: Arc<dyn crate::domain::usecases::auth::Session>,
     pub password_reset: Arc<dyn crate::domain::usecases::auth::PasswordReset>,

@@ -4,7 +4,7 @@ use crate::domain::usecases::auth::password_reset::{
     CompletePasswordReset, RequestPasswordReset, ResendPasswordReset, VerifyPasswordReset,
 };
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RequestPasswordResetRequest {
     pub identifier: String,
@@ -18,7 +18,7 @@ impl From<RequestPasswordResetRequest> for RequestPasswordReset {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResendPasswordResetRequest {
     pub session_id: String,
@@ -32,7 +32,7 @@ impl From<ResendPasswordResetRequest> for ResendPasswordReset {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VerifyPasswordResetRequest {
     pub session_id: String,
@@ -48,7 +48,7 @@ impl From<VerifyPasswordResetRequest> for VerifyPasswordReset {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CompletePasswordResetRequest {
     pub session_id: String,

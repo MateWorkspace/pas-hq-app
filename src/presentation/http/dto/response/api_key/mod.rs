@@ -5,7 +5,7 @@ use crate::domain::usecases::auth::api_key::IssuedApiKey;
 
 use super::{model::AuditResponse, page::PageResponse};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ApiKeyResponse {
     pub id: i64,
     pub user_id: i64,
@@ -17,14 +17,14 @@ pub struct ApiKeyResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct ApiKeyListResponse {
     pub data: Vec<ApiKeyResponse>,
     pub page: PageResponse,
 }
 
 /// A newly issued key. `key` is present in this response only.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct IssuedApiKeyResponse {
     pub key: String,
     pub api_key: ApiKeyResponse,

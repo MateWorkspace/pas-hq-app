@@ -99,6 +99,13 @@ pub struct AppEnv {
     pub http_addr: SocketAddr,
     pub shutdown_timeout: Duration,
 
+    /// The public gateway base clients use, such as `https://gateway.example/api`.
+    /// Empty omits the OpenAPI `servers` entry.
+    pub public_api_base_url: String,
+    /// Exact origins allowed to call the API from a browser, for the docs page's
+    /// Try it out. Empty disables cross-origin browser access.
+    pub http_cors_origins: Vec<String>,
+
     pub s3_uri: String,
     pub s3_access_key: String,
     pub s3_secret_key: String,

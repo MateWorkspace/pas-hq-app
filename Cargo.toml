@@ -27,7 +27,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 sqlx = { version = "=0.9.0", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "chrono", "bigdecimal", "migrate", "macros"] }
-tower-http = { version = "0.6", features = ["catch-panic"] }
+tower-http = { version = "0.6", features = ["catch-panic", "cors"] }
+utoipa = { version = "6", features = ["axum_extras"] }
+utoipa-axum = "0.3"
 uuid = { version = "1", features = ["v4"] }
 
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }

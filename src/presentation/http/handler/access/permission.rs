@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Json,
     extract::{Query, State, rejection::QueryRejection},
     response::IntoResponse,
-    routing::get,
 };
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::presentation::http::{
     Dependencies,
@@ -13,7 +13,7 @@ use crate::presentation::http::{
         request::access::user::ListPermissionsQuery,
         response::{
             access::{PermissionGroupListResponse, PermissionListResponse, permission_group},
-            error::ApiError,
+            error::{ApiError, ErrorResponse},
             page::PageResponse,
         },
     },
@@ -22,12 +22,28 @@ use crate::presentation::http::{
 
 use super::permission_errmap::{list_grouped_permissions_error, list_permissions_error};
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
-        .route("/v1/permissions", get(list_permissions))
-        .route("/v1/permissions/grouped", get(list_grouped_permissions))
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
+        .routes(routes!(list_permissions))
+        .routes(routes!(list_grouped_permissions))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/permissions/grouped",
+    tag = "Permissions",
+    operation_id = "listGroupedPermissions",
+    summary = "List the permission catalog grouped by resource",
+    description = "Group labels and order come from the compiled permission registry; \
+                   ids come from the database. Requires `permission:list`. Error codes: \
+                   PERMISSION_DENIED, PERMISSION_GROUP_LIST_FAILED.",
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "Every permission group", body = PermissionGroupListResponse),
+        (status = 403, description = "The caller lacks permission:list", body = ErrorResponse),
+        (status = 500, description = "The catalog could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_grouped_permissions(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -43,6 +59,24 @@ async fn list_grouped_permissions(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/permissions",
+    tag = "Permissions",
+    operation_id = "listPermissions",
+    summary = "List the permission catalog",
+    description = "A page of permission records, searched by name. Requires \
+                   `permission:list`. Error codes: PERMISSION_DENIED, \
+                   PERMISSION_LIST_FAILED.",
+    params(ListPermissionsQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of permissions", body = PermissionListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks permission:list", body = ErrorResponse),
+        (status = 500, description = "The catalog could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_permissions(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,

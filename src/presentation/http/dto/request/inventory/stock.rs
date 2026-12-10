@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::domain::{models::MovementReason, usecases::inventory::stock::AdjustStockInput};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdjustStockRequest {
     pub location_id: i64,
@@ -30,7 +30,7 @@ impl AdjustStockRequest {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TransferStockRequest {
     pub sku_id: i64,

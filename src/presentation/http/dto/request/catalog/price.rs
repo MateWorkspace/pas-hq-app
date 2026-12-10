@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::domain::usecases::catalog::price::{EffectivePriceRequest, PriceKey, SetPrice};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetPriceRequest {
     pub sku_id: i64,
@@ -26,8 +26,9 @@ impl SetPriceRequest {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct RemovePriceQuery {
     pub sku_id: i64,
     pub location_id: Option<i64>,
@@ -42,8 +43,9 @@ impl RemovePriceQuery {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(utoipa::IntoParams, utoipa::ToSchema, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct EffectivePriceQuery {
     pub sku_id: i64,
     pub location_id: i64,

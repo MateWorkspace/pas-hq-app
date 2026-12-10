@@ -3,8 +3,8 @@ use std::sync::Arc;
 use axum::Router;
 
 use crate::{
-    domain::models::AppInfo,
-    presentation::http::{Dependencies, router},
+    domain::models::{AppEnv, AppInfo},
+    presentation::http::{Dependencies, HttpConfig, router},
 };
 
 use super::application::Application;
@@ -14,10 +14,11 @@ pub struct Presentation {
     pub http: Router,
 }
 
-pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
+pub fn build(application: &Application, app_info: AppInfo, env: &AppEnv) -> Presentation {
     Presentation {
         http: router(
             Dependencies {
+                app_info,
                 create_app_context: application.create_app_context.clone(),
                 session: application.session.clone(),
                 password_reset: application.password_reset.clone(),
@@ -47,7 +48,10 @@ pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
                 record_movement: application.record_movement.clone(),
                 manage_location: application.manage_location.clone(),
             },
-            app_info,
+            HttpConfig {
+                public_api_base_url: env.public_api_base_url.clone(),
+                cors_origins: env.http_cors_origins.clone(),
+            },
         ),
     }
 }

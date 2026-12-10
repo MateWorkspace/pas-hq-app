@@ -2,7 +2,7 @@ use serde::Serialize;
 
 use crate::domain::usecases::Page;
 
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Copy, Debug, Serialize)]
 pub struct PageResponse {
     pub limit: u32,
     pub offset: u32,

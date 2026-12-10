@@ -3,7 +3,7 @@ use serde::Serialize;
 use crate::domain::usecases::auth::password_reset::PasswordResetChallenge;
 
 /// A reset code was sent. The full address never leaves the backend.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct PasswordResetChallengeResponse {
     pub email_hint: String,
     pub session_id: String,

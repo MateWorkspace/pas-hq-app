@@ -7,7 +7,7 @@ use crate::domain::{
 
 use super::{model::AuditResponse, page::PageResponse};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct RoleResponse {
     pub id: i64,
     pub slug: String,
@@ -17,18 +17,18 @@ pub struct RoleResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct RoleListResponse {
     pub data: Vec<RoleResponse>,
     pub page: PageResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct PermissionSlugListResponse {
     pub data: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct PermissionResponse {
     pub id: i64,
     pub slug: String,
@@ -37,32 +37,32 @@ pub struct PermissionResponse {
     pub created_at: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct PermissionListResponse {
     pub data: Vec<PermissionResponse>,
     pub page: PageResponse,
 }
 
-#[derive(Serialize)]
+#[derive(utoipa::ToSchema, Serialize)]
 pub struct PermissionGroupListResponse {
     pub data: Vec<PermissionGroupResponse>,
 }
 
-#[derive(Serialize)]
+#[derive(utoipa::ToSchema, Serialize)]
 pub struct PermissionGroupResponse {
     pub resource: String,
     pub label: String,
     pub permissions: Vec<GroupedPermissionResponse>,
 }
 
-#[derive(Serialize)]
+#[derive(utoipa::ToSchema, Serialize)]
 pub struct GroupedPermissionResponse {
     #[serde(flatten)]
     pub permission: PermissionResponse,
     pub action: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct UserResponse {
     pub id: i64,
     pub role_id: i64,
@@ -74,7 +74,7 @@ pub struct UserResponse {
     pub audit: AuditResponse,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct UserListResponse {
     pub data: Vec<UserResponse>,
     pub page: PageResponse,
@@ -85,7 +85,7 @@ pub struct UserListResponse {
 /// `credentials` is present separately rather than flattened onto the user, so the
 /// split between an identity and its authentication record survives the wire: a
 /// user without credentials is representable, and the client can say so.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct UserDetailResponse {
     #[serde(flatten)]
     pub user: UserResponse,
@@ -97,7 +97,7 @@ pub struct UserDetailResponse {
 /// Written out field by field rather than deriving from `BaseAuth`: serializing
 /// the entity would put `password_hash` in the response the moment someone added
 /// `Serialize` to it. No query or login path may ever return the hash.
-#[derive(Clone, Debug, Serialize)]
+#[derive(utoipa::ToSchema, Clone, Debug, Serialize)]
 pub struct CredentialsResponse {
     pub username: String,
     pub email: Option<String>,

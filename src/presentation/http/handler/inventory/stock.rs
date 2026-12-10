@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Json,
     extract::{
         Path, Query, State,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::{get, post},
 };
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::presentation::http::{
     Dependencies,
@@ -19,8 +19,10 @@ use crate::presentation::http::{
             page::PageQuery,
         },
         response::{
-            error::ApiError,
-            inventory::{InventoryListResponse, InventoryResponse, MovementListResponse},
+            error::{ApiError, ErrorResponse},
+            inventory::{
+                InventoryListResponse, InventoryResponse, MovementListResponse, MovementResponse,
+            },
             page::PageResponse,
         },
     },
@@ -31,22 +33,40 @@ use super::stock_errmap::{
     adjust_stock_error, list_movements_error, list_stock_error, transfer_stock_error,
 };
 
-pub(crate) fn routes() -> Router<Arc<Dependencies>> {
-    Router::new()
-        .route("/v1/stock/adjustments", post(adjust_stock))
-        .route("/v1/stock/transfers", post(transfer_stock))
-        .route("/v1/stock/by-location/{id}", get(list_by_location))
-        .route("/v1/stock/by-sku/{id}", get(list_by_sku))
-        .route(
-            "/v1/stock/movements/by-sku/{id}",
-            get(list_movements_by_sku),
-        )
-        .route(
-            "/v1/stock/movements/by-location/{id}",
-            get(list_movements_by_location),
-        )
+pub(crate) use crate::presentation::http::dto::request::path::IdPath;
+
+pub(crate) fn routes() -> OpenApiRouter<Arc<Dependencies>> {
+    OpenApiRouter::new()
+        .routes(routes!(adjust_stock))
+        .routes(routes!(transfer_stock))
+        .routes(routes!(list_by_location))
+        .routes(routes!(list_by_sku))
+        .routes(routes!(list_movements_by_sku))
+        .routes(routes!(list_movements_by_location))
 }
 
+#[utoipa::path(
+    post,
+    path = "/v1/stock/adjustments",
+    tag = "Stock",
+    operation_id = "adjustStock",
+    summary = "Adjust one SKU's balance at a location",
+    description = "Requires `stock:adjust`. `quantity` is signed: positive adds, \
+                   negative removes. `reason` is one of receipt, sale, transfer, \
+                   adjustment, write_off, return. Error codes: STOCK_REASON_INVALID, \
+                   PERMISSION_DENIED, STOCK_QUANTITY_INVALID, \
+                   STOCK_ADJUSTMENT_NOT_ALLOWED, LOCATION_NOT_FOUND, SKU_NOT_FOUND, \
+                   STOCK_ADJUST_FAILED.",
+    request_body = AdjustStockRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "The updated balance", body = InventoryResponse),
+        (status = 400, description = "The quantity or reason is invalid", body = ErrorResponse),
+        (status = 403, description = "The caller lacks stock:adjust", body = ErrorResponse),
+        (status = 404, description = "The location or SKU does not exist", body = ErrorResponse),
+        (status = 500, description = "The adjustment failed", body = ErrorResponse)
+    )
+)]
 async fn adjust_stock(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -76,6 +96,27 @@ async fn adjust_stock(
     }))
 }
 
+#[utoipa::path(
+    post,
+    path = "/v1/stock/transfers",
+    tag = "Stock",
+    operation_id = "transferStock",
+    summary = "Transfer stock between two locations",
+    description = "Requires `movement:transfer`. Source and destination must differ, \
+                   quantity must be positive, and the source must hold enough. Writes \
+                   one movement row with both location snapshots. Error codes: \
+                   PERMISSION_DENIED, TRANSFER_NOT_ALLOWED, LOCATION_NOT_FOUND, \
+                   SKU_NOT_FOUND, TRANSFER_FAILED.",
+    request_body = TransferStockRequest,
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 201, description = "The recorded transfer", body = MovementResponse),
+        (status = 400, description = "The transfer is not allowed", body = ErrorResponse),
+        (status = 403, description = "The caller lacks movement:transfer", body = ErrorResponse),
+        (status = 404, description = "The location or SKU does not exist", body = ErrorResponse),
+        (status = 500, description = "The transfer failed", body = ErrorResponse)
+    )
+)]
 async fn transfer_stock(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -95,6 +136,23 @@ async fn transfer_stock(
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/stock/by-location/{id}",
+    tag = "Stock",
+    operation_id = "listStockByLocation",
+    summary = "List the balances held at one location",
+    description = "Requires `stock:list`. Error codes: PERMISSION_DENIED, \
+                   STOCK_LIST_FAILED.",
+    params(IdPath, PageQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of balances", body = InventoryListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks stock:list", body = ErrorResponse),
+        (status = 500, description = "The balances could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_by_location(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -129,6 +187,23 @@ async fn list_by_location(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/stock/by-sku/{id}",
+    tag = "Stock",
+    operation_id = "listStockBySku",
+    summary = "List where one SKU is held",
+    description = "Requires `stock:list`. Error codes: PERMISSION_DENIED, \
+                   STOCK_LIST_FAILED.",
+    params(IdPath, PageQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of balances", body = InventoryListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks stock:list", body = ErrorResponse),
+        (status = 500, description = "The balances could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_by_sku(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -163,6 +238,24 @@ async fn list_by_sku(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/stock/movements/by-sku/{id}",
+    tag = "Stock",
+    operation_id = "listMovementsBySku",
+    summary = "Read the movement ledger for one SKU",
+    description = "Requires `movement:list`. Rows keep the SKU and location names \
+                   captured at write time, so history survives deletion. Error codes: \
+                   PERMISSION_DENIED, MOVEMENT_LIST_FAILED.",
+    params(IdPath, PageQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of movements", body = MovementListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks movement:list", body = ErrorResponse),
+        (status = 500, description = "The ledger could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_movements_by_sku(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -197,6 +290,24 @@ async fn list_movements_by_sku(
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/v1/stock/movements/by-location/{id}",
+    tag = "Stock",
+    operation_id = "listMovementsByLocation",
+    summary = "Read the movement ledger for one location",
+    description = "Requires `movement:list`. Rows keep the SKU and location names \
+                   captured at write time, so history survives deletion. Error codes: \
+                   PERMISSION_DENIED, MOVEMENT_LIST_FAILED.",
+    params(IdPath, PageQuery),
+    security(("bearer" = []), ("apiKey" = [])),
+    responses(
+        (status = 200, description = "A page of movements", body = MovementListResponse),
+        (status = 400, description = "Invalid query parameters", body = ErrorResponse),
+        (status = 403, description = "The caller lacks movement:list", body = ErrorResponse),
+        (status = 500, description = "The ledger could not be read", body = ErrorResponse)
+    )
+)]
 async fn list_movements_by_location(
     State(dependencies): State<Arc<Dependencies>>,
     RequestContext(context): RequestContext,
@@ -230,5 +341,3 @@ async fn list_movements_by_location(
         page: PageResponse::new(page, items_total),
     }))
 }
-
-pub(crate) use crate::presentation::http::dto::request::path::IdPath;

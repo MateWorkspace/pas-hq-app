@@ -7,4 +7,6 @@ pub enum CacheKind {
     ApiKey,
     /// Active email-verification challenges, bounded by the OTP expiry.
     EmailVerification,
+    /// Active password-reset challenges, bounded by the reset expiry.
+    PasswordReset,
 }

@@ -93,6 +93,8 @@ pub struct AppEnv {
     pub email_verif_otp_expiry: Duration,
     pub email_verif_otp_resend_after: Duration,
     pub email_verif_otp_secret: String,
+    pub password_reset_otp_expiry: Duration,
+    pub password_reset_otp_resend_after: Duration,
 
     pub http_addr: SocketAddr,
     pub shutdown_timeout: Duration,

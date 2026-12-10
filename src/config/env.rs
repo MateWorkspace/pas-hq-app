@@ -62,6 +62,8 @@ const SMTP_FROM: &str = "PASHQ_SMTP_FROM";
 const EMAIL_VERIF_OTP_EXPIRY: &str = "PASHQ_EMAIL_VERIF_OTP_EXPIRY";
 const EMAIL_VERIF_OTP_RESEND_AFTER: &str = "PASHQ_EMAIL_VERIF_OTP_RESEND_AFTER";
 const EMAIL_VERIF_OTP_SECRET: &str = "PASHQ_EMAIL_VERIF_OTP_SECRET";
+const PASSWORD_RESET_OTP_EXPIRY: &str = "PASHQ_PASSWORD_RESET_OTP_EXPIRY";
+const PASSWORD_RESET_OTP_RESEND_AFTER: &str = "PASHQ_PASSWORD_RESET_OTP_RESEND_AFTER";
 
 /// Load an optional `.env` from the working directory
 pub fn load() -> Result<AppEnv, LoadError> {
@@ -339,6 +341,21 @@ fn from_sources(
         )?
     };
 
+    let password_reset_otp_expiry = human_duration(
+        PASSWORD_RESET_OTP_EXPIRY,
+        get(PASSWORD_RESET_OTP_EXPIRY, Some("10m"))?,
+    )?;
+    let password_reset_otp_resend_after = human_duration(
+        PASSWORD_RESET_OTP_RESEND_AFTER,
+        get(PASSWORD_RESET_OTP_RESEND_AFTER, Some("30s"))?,
+    )?;
+    if password_reset_otp_resend_after >= password_reset_otp_expiry {
+        return Err(LoadError::Variable {
+            name: PASSWORD_RESET_OTP_RESEND_AFTER,
+            reason: "must be shorter than the password-reset expiry",
+        });
+    }
+
     Ok(AppEnv {
         logger_format,
         logger_level,
@@ -366,6 +383,8 @@ fn from_sources(
         email_verif_otp_expiry,
         email_verif_otp_resend_after,
         email_verif_otp_secret,
+        password_reset_otp_expiry,
+        password_reset_otp_resend_after,
         http_addr,
         shutdown_timeout,
         s3_uri,
@@ -880,6 +899,8 @@ mod tests {
         assert!(!env.email_verification_enabled());
         assert_eq!(env.email_verif_otp_expiry, Duration::from_secs(300));
         assert_eq!(env.email_verif_otp_resend_after, Duration::from_secs(20));
+        assert_eq!(env.password_reset_otp_expiry, Duration::from_secs(600));
+        assert_eq!(env.password_reset_otp_resend_after, Duration::from_secs(30));
 
         let mut values = base();
         smtp(&mut values);
@@ -936,6 +957,21 @@ mod tests {
             expect_error(&values),
             LoadError::Variable {
                 name: EMAIL_VERIF_OTP_RESEND_AFTER,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_password_reset_resend_interval_must_be_shorter_than_the_code_lifetime() {
+        let mut values = base();
+        values.insert(PASSWORD_RESET_OTP_EXPIRY.to_owned(), "30s".to_owned());
+        values.insert(PASSWORD_RESET_OTP_RESEND_AFTER.to_owned(), "30s".to_owned());
+
+        assert!(matches!(
+            expect_error(&values),
+            LoadError::Variable {
+                name: PASSWORD_RESET_OTP_RESEND_AFTER,
                 ..
             }
         ));

@@ -5,14 +5,16 @@ use sqlx::PgPool;
 use crate::{
     domain::{
         contracts::{
-            caching::{ApiKeyClaimsCache, EmailVerificationCache, ImageCountCache},
-            messaging::EmailVerificationMailer,
+            caching::{
+                ApiKeyClaimsCache, EmailVerificationCache, ImageCountCache, PasswordResetCache,
+            },
+            messaging::{EmailVerificationMailer, PasswordResetMailer},
             repository::{
                 ApiKeyRepository, BaseAuthRepository, InventoryRepository, LocationRepository,
-                PermissionRepository, PriceRepository, ProductImageRepository, ProductRepository,
-                ProductSkuImageRepository, ProductSkuRepository, ProductVariantRepository,
-                ProductVariantSelectionRepository, RolePermissionRepository, RoleRepository,
-                StockMovementRepository, UserRepository,
+                PasswordResetRepository, PermissionRepository, PriceRepository,
+                ProductImageRepository, ProductRepository, ProductSkuImageRepository,
+                ProductSkuRepository, ProductVariantRepository, ProductVariantSelectionRepository,
+                RolePermissionRepository, RoleRepository, StockMovementRepository, UserRepository,
             },
             storage::ObjectStorage,
             utility::Otp,
@@ -24,11 +26,13 @@ use crate::{
         models::AppEnv,
     },
     infrastructure::{
-        caching::{CachedApiKeyClaims, CachedEmailVerification, CachedImageCount},
+        caching::{
+            CachedApiKeyClaims, CachedEmailVerification, CachedImageCount, CachedPasswordReset,
+        },
         repository::{
             CachedRolePermission, PostgresApiKey, PostgresBaseAuth, PostgresInventory,
-            PostgresLocation, PostgresPermission, PostgresPrice, PostgresProduct,
-            PostgresProductImage, PostgresProductSku, PostgresProductSkuImage,
+            PostgresLocation, PostgresPasswordReset, PostgresPermission, PostgresPrice,
+            PostgresProduct, PostgresProductImage, PostgresProductSku, PostgresProductSkuImage,
             PostgresProductVariant, PostgresProductVariantSelection, PostgresRole,
             PostgresRolePermission, PostgresStockMovement, PostgresUser,
         },
@@ -49,15 +53,18 @@ pub struct Infrastructure {
     pub permission_guard_cache: Arc<dyn RolePermissionRepository>,
     pub api_key_cache: Arc<dyn ApiKeyClaimsCache>,
     pub email_verification_cache: Arc<dyn EmailVerificationCache>,
+    pub password_reset_cache: Arc<dyn PasswordResetCache>,
     pub image_count_cache: Arc<dyn ImageCountCache>,
 
     pub email_verification_mailer: Arc<dyn EmailVerificationMailer>,
+    pub password_reset_mailer: Arc<dyn PasswordResetMailer>,
     pub otp: Arc<dyn Otp>,
 
     pub roles: Arc<dyn RoleRepository>,
     pub permissions: Arc<dyn PermissionRepository>,
     pub users: Arc<dyn UserRepository>,
     pub base_auths: Arc<dyn BaseAuthRepository>,
+    pub password_resets: Arc<dyn PasswordResetRepository>,
     pub object_storage: Arc<dyn ObjectStorage>,
     pub api_keys: Arc<dyn ApiKeyRepository>,
 
@@ -96,6 +103,8 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
     let users: Arc<dyn UserRepository> = Arc::new(PostgresUser::new(pool.clone(), logger.clone()));
     let base_auths: Arc<dyn BaseAuthRepository> =
         Arc::new(PostgresBaseAuth::new(pool.clone(), logger.clone()));
+    let password_resets: Arc<dyn PasswordResetRepository> =
+        Arc::new(PostgresPasswordReset::new(pool.clone(), logger.clone()));
     let api_keys: Arc<dyn ApiKeyRepository> =
         Arc::new(PostgresApiKey::new(pool.clone(), logger.clone()));
 
@@ -114,8 +123,13 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         env.auth_api_key_cache_ttl,
     ));
     let email_verification_cache: Arc<dyn EmailVerificationCache> = Arc::new(
-        CachedEmailVerification::new(cache, logger.clone(), env.email_verif_otp_expiry),
+        CachedEmailVerification::new(cache.clone(), logger.clone(), env.email_verif_otp_expiry),
     );
+    let password_reset_cache: Arc<dyn PasswordResetCache> = Arc::new(CachedPasswordReset::new(
+        cache,
+        logger.clone(),
+        env.password_reset_otp_expiry,
+    ));
     let otp: Arc<dyn Otp> = Arc::new(HmacSha256Otp::new(env.email_verif_otp_secret.clone()));
 
     // Catalog
@@ -154,13 +168,16 @@ pub fn build(drivers: &Drivers, env: &AppEnv) -> Infrastructure {
         permission_guard_cache: role_permissions,
         api_key_cache,
         email_verification_cache,
+        password_reset_cache,
         image_count_cache,
         email_verification_mailer: drivers.email_verification_mailer.clone(),
+        password_reset_mailer: drivers.password_reset_mailer.clone(),
         otp,
         roles,
         permissions,
         users,
         base_auths,
+        password_resets,
         object_storage,
         api_keys,
         products,

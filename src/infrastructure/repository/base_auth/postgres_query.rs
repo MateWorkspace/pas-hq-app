@@ -75,6 +75,23 @@ pub(super) fn find_by_login(identifier: &str) -> QueryBuilder<Postgres> {
     query
 }
 
+pub(super) fn find_for_password_reset(identifier: &str) -> QueryBuilder<Postgres> {
+    let mut query = QueryBuilder::new("SELECT ");
+    query
+        .push(COLUMNS)
+        .push(" FROM base_auths CROSS JOIN (SELECT ")
+        .push_bind(identifier.to_owned())
+        .push("::text AS value) AS login WHERE username = login.value")
+        .push(" OR (is_email_verified = TRUE AND email IS NOT NULL AND lower(email) = lower(login.value))")
+        .push(
+            " ORDER BY CASE
+                WHEN username = login.value THEN 0
+                ELSE 1
+             END, id ASC LIMIT 1",
+        );
+    query
+}
+
 pub(super) fn update(id: i64, input: &UpdateArgs) -> QueryBuilder<Postgres> {
     if input.username.is_none()
         && input.password_hash.is_none()

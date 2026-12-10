@@ -1,3 +1,5 @@
+pub mod password_reset;
+
 use serde::Serialize;
 
 use crate::domain::usecases::auth::session::{SessionSnapshot, SessionTokens, SessionUser};

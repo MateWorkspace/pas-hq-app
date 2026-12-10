@@ -8,10 +8,13 @@ use lettre::{
 
 use crate::domain::{
     contracts::{
-        messaging::{EmailVerificationMailer, MessagingFuture},
+        messaging::{
+            EmailVerificationMailer, MessagingFuture, PasswordResetMailer,
+            PasswordResetMessagingFuture,
+        },
         utility::Logger,
     },
-    models::{AppContext, EmailVerificationError, SmtpRelay, logger::Meta},
+    models::{AppContext, EmailVerificationError, PasswordResetError, SmtpRelay, logger::Meta},
 };
 
 use super::MailerBuildError;
@@ -20,14 +23,14 @@ use super::MailerBuildError;
 /// primary plus fallback must fit comfortably inside that.
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Delivers verification codes through the configured relays in order.
-pub struct SmtpEmailVerificationMailer {
+/// The relay chain shared by every mail template.
+pub struct SmtpSender {
     transports: Vec<AsyncSmtpTransport<Tokio1Executor>>,
     from: Mailbox,
     logger: Arc<dyn Logger>,
 }
 
-impl SmtpEmailVerificationMailer {
+impl SmtpSender {
     pub fn new(
         relays: &[SmtpRelay],
         from: Mailbox,
@@ -61,11 +64,67 @@ impl SmtpEmailVerificationMailer {
             logger,
         })
     }
+
+    fn is_configured(&self) -> bool {
+        !self.transports.is_empty()
+    }
+
+    async fn send(
+        &self,
+        context: &AppContext,
+        to: &str,
+        subject: &str,
+        body: String,
+        tag: &str,
+    ) -> Result<(), ()> {
+        let recipient: Mailbox = to.parse().map_err(|_| ())?;
+        let message = Message::builder()
+            .from(self.from.clone())
+            .to(recipient)
+            .subject(subject)
+            .header(ContentType::TEXT_PLAIN)
+            .body(body)
+            .map_err(|_| ())?;
+
+        for (index, transport) in self.transports.iter().enumerate() {
+            match transport.send(message.clone()).await {
+                Ok(_) => return Ok(()),
+                Err(error) => {
+                    let meta = Meta::from([
+                        (
+                            "relay".into(),
+                            u64::try_from(index).unwrap_or(u64::MAX).into(),
+                        ),
+                        ("error_code".into(), "EMAIL_SMTP_RELAY_FAILED".into()),
+                    ]);
+                    self.logger.warn(
+                        context,
+                        tag,
+                        &format!("SMTP relay rejected the email: {error}"),
+                        Some(&meta),
+                    );
+                }
+            }
+        }
+
+        Err(())
+    }
+}
+
+/// Delivers email-verification codes.
+pub struct SmtpEmailVerificationMailer {
+    sender: Arc<SmtpSender>,
+}
+
+impl SmtpEmailVerificationMailer {
+    pub fn new(sender: Arc<SmtpSender>) -> Self {
+        Self { sender }
+    }
 }
 
 impl EmailVerificationMailer for SmtpEmailVerificationMailer {
     fn is_configured(&self) -> bool {
-        !self.transports.is_empty()
+        self.sender.is_configured()
     }
 
     fn send_code<'a>(
@@ -76,45 +135,68 @@ impl EmailVerificationMailer for SmtpEmailVerificationMailer {
         expires_in: Duration,
     ) -> MessagingFuture<'a, ()> {
         Box::pin(async move {
-            let recipient: Mailbox = to
-                .parse()
-                .map_err(|_| EmailVerificationError::DeliveryFailed)?;
             let minutes = expires_in.as_secs().div_ceil(60).max(1);
             let body = format!(
                 "Your email verification code is {code}.\n\n\
                  It expires in {minutes} minute(s).\n\n\
                  If you did not request this code, you can ignore this email."
             );
-            let message = Message::builder()
-                .from(self.from.clone())
-                .to(recipient)
-                .subject("Verify your email address")
-                .header(ContentType::TEXT_PLAIN)
-                .body(body)
-                .map_err(|_| EmailVerificationError::DeliveryFailed)?;
 
-            for (index, transport) in self.transports.iter().enumerate() {
-                match transport.send(message.clone()).await {
-                    Ok(_) => return Ok(()),
-                    Err(error) => {
-                        let meta = Meta::from([
-                            (
-                                "relay".into(),
-                                u64::try_from(index).unwrap_or(u64::MAX).into(),
-                            ),
-                            ("error_code".into(), "EMAIL_SMTP_RELAY_FAILED".into()),
-                        ]);
-                        self.logger.warn(
-                            context,
-                            "infrastructure/messaging/email_verify/send",
-                            &format!("SMTP relay rejected the verification email: {error}"),
-                            Some(&meta),
-                        );
-                    }
-                }
-            }
+            self.sender
+                .send(
+                    context,
+                    to,
+                    "Verify your email address",
+                    body,
+                    "infrastructure/messaging/email_verify/send",
+                )
+                .await
+                .map_err(|_| EmailVerificationError::DeliveryFailed)
+        })
+    }
+}
 
-            Err(EmailVerificationError::DeliveryFailed)
+/// Delivers password-reset codes through the same relay chain.
+pub struct SmtpPasswordResetMailer {
+    sender: Arc<SmtpSender>,
+}
+
+impl SmtpPasswordResetMailer {
+    pub fn new(sender: Arc<SmtpSender>) -> Self {
+        Self { sender }
+    }
+}
+
+impl PasswordResetMailer for SmtpPasswordResetMailer {
+    fn is_configured(&self) -> bool {
+        self.sender.is_configured()
+    }
+
+    fn send_code<'a>(
+        &'a self,
+        context: &'a AppContext,
+        to: &'a str,
+        code: &'a str,
+        expires_in: Duration,
+    ) -> PasswordResetMessagingFuture<'a, ()> {
+        Box::pin(async move {
+            let minutes = expires_in.as_secs().div_ceil(60).max(1);
+            let body = format!(
+                "Your password reset code is {code}.\n\n\
+                 It expires in {minutes} minute(s).\n\n\
+                 If you did not request a password reset, you can ignore this email."
+            );
+
+            self.sender
+                .send(
+                    context,
+                    to,
+                    "Reset your password",
+                    body,
+                    "infrastructure/messaging/password_reset/send",
+                )
+                .await
+                .map_err(|_| PasswordResetError::DeliveryFailed)
         })
     }
 }
@@ -135,5 +217,23 @@ impl EmailVerificationMailer for DisabledEmailVerificationMailer {
         _expires_in: Duration,
     ) -> MessagingFuture<'a, ()> {
         Box::pin(async { Err(EmailVerificationError::NotConfigured) })
+    }
+}
+
+pub struct DisabledPasswordResetMailer;
+
+impl PasswordResetMailer for DisabledPasswordResetMailer {
+    fn is_configured(&self) -> bool {
+        false
+    }
+
+    fn send_code<'a>(
+        &'a self,
+        _context: &'a AppContext,
+        _to: &'a str,
+        _code: &'a str,
+        _expires_in: Duration,
+    ) -> PasswordResetMessagingFuture<'a, ()> {
+        Box::pin(async { Err(PasswordResetError::NotConfigured) })
     }
 }

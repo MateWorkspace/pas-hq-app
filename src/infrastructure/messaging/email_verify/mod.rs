@@ -2,9 +2,18 @@ use std::{error::Error as StdError, fmt, sync::Arc};
 
 use lettre::message::Mailbox;
 
-use crate::domain::{contracts::messaging::EmailVerificationMailer, models::AppEnv};
+use crate::domain::{
+    contracts::{
+        messaging::{EmailVerificationMailer, PasswordResetMailer},
+        utility::Logger,
+    },
+    models::AppEnv,
+};
 
-use smtp::{DisabledEmailVerificationMailer, SmtpEmailVerificationMailer};
+use smtp::{
+    DisabledEmailVerificationMailer, DisabledPasswordResetMailer, SmtpEmailVerificationMailer,
+    SmtpPasswordResetMailer, SmtpSender,
+};
 
 mod smtp;
 
@@ -29,20 +38,29 @@ impl fmt::Display for MailerBuildError {
 
 impl StdError for MailerBuildError {}
 
-/// Build the configured mailer, or the disabled adapter when SMTP is absent.
-pub fn build(
-    env: &AppEnv,
-    logger: Arc<dyn crate::domain::contracts::utility::Logger>,
-) -> Result<Arc<dyn EmailVerificationMailer>, MailerBuildError> {
+/// Every mail template the auth flows need, over one relay chain.
+pub struct Mailers {
+    pub email_verification: Arc<dyn EmailVerificationMailer>,
+    pub password_reset: Arc<dyn PasswordResetMailer>,
+}
+
+/// Build the configured mailers, or the disabled adapters when SMTP is absent.
+pub fn build(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Mailers, MailerBuildError> {
     if !env.email_verification_enabled() {
-        return Ok(Arc::new(DisabledEmailVerificationMailer));
+        return Ok(Mailers {
+            email_verification: Arc::new(DisabledEmailVerificationMailer),
+            password_reset: Arc::new(DisabledPasswordResetMailer),
+        });
     }
 
     let from: Mailbox = env
         .smtp_from
         .parse()
         .map_err(|_| MailerBuildError::InvalidFrom)?;
+    let sender = Arc::new(SmtpSender::new(&env.smtp_relays, from, logger)?);
 
-    let mailer = SmtpEmailVerificationMailer::new(&env.smtp_relays, from, logger)?;
-    Ok(Arc::new(mailer))
+    Ok(Mailers {
+        email_verification: Arc::new(SmtpEmailVerificationMailer::new(Arc::clone(&sender))),
+        password_reset: Arc::new(SmtpPasswordResetMailer::new(sender)),
+    })
 }

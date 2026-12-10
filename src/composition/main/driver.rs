@@ -9,7 +9,11 @@ use sqlx::{
 
 use crate::{
     domain::{
-        contracts::{caching::Cache, messaging::EmailVerificationMailer, utility::Logger},
+        contracts::{
+            caching::Cache,
+            messaging::{EmailVerificationMailer, PasswordResetMailer},
+            utility::Logger,
+        },
         models::{AppContext, AppEnv, CacheBackend, logger::Meta},
     },
     infrastructure::{
@@ -28,6 +32,7 @@ pub struct Drivers {
     pub cache: Arc<dyn Cache>,
     pub object_storage: Option<ObjectStorageClient>,
     pub email_verification_mailer: Arc<dyn EmailVerificationMailer>,
+    pub password_reset_mailer: Arc<dyn PasswordResetMailer>,
 }
 
 /// The two endpoints object storage needs, resolved by the driver.
@@ -50,15 +55,15 @@ pub async fn build(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Drivers, Dri
     let pool = connect(env, logger.clone()).await?;
     let cache = cache(env, logger.clone()).await?;
     let object_storage = object_storage(env, logger.clone()).await?;
-    let email_verification_mailer =
-        messaging::build(env, logger.clone()).map_err(DriverError::Mailer)?;
+    let mailers = messaging::build(env, logger.clone()).map_err(DriverError::Mailer)?;
 
     Ok(Drivers {
         logger,
         pool,
         cache,
         object_storage,
-        email_verification_mailer,
+        email_verification_mailer: mailers.email_verification,
+        password_reset_mailer: mailers.password_reset,
     })
 }
 
@@ -111,6 +116,7 @@ async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, 
             env.cache_list_ttl,
             env.auth_api_key_cache_ttl,
             env.email_verif_otp_expiry,
+            env.password_reset_otp_expiry,
         ))),
         CacheBackend::Redis => Ok(Arc::new(
             RedisCache::new(
@@ -119,6 +125,7 @@ async fn cache(env: &AppEnv, logger: Arc<dyn Logger>) -> Result<Arc<dyn Cache>, 
                 env.cache_list_ttl,
                 env.auth_api_key_cache_ttl,
                 env.email_verif_otp_expiry,
+                env.password_reset_otp_expiry,
                 logger,
             )
             .await

@@ -50,6 +50,16 @@ pub trait BaseAuthRepository: Send + Sync {
         identifier: &'a str,
     ) -> RepositoryFuture<'a, Option<BaseAuth>>;
 
+    /// Resolve a password-reset identifier: username or verified email only.
+    ///
+    /// Phone is deliberately not a recovery identifier here.
+    fn find_for_password_reset<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        identifier: &'a str,
+    ) -> RepositoryFuture<'a, Option<BaseAuth>>;
+
     fn update<'a>(
         &'a self,
         context: &'a AppContext,

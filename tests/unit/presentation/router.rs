@@ -15,8 +15,8 @@ use pas_hq_app::{
                 ManageApiKey, ManagePermission, ManageRole, ManageUser, permission::PermissionGroup,
             },
             auth::{
-                ApiKeyAuth, RefreshInput, Session, SessionSnapshot, SessionTokens, SessionUser,
-                SignInInput,
+                ApiKeyAuth, PasswordReset, RefreshInput, Session, SessionSnapshot, SessionTokens,
+                SessionUser, SignInInput,
             },
             catalog::{
                 ChangeCurrencyInput, ChangeProductCurrency, CurrencyChange, ExchangeRateRequest,
@@ -225,6 +225,7 @@ stub_usecase!(StubApiKeyAuth);
 stub_usecase!(StubManageApiKey);
 stub_usecase!(StubManageOwnApiKey);
 stub_usecase!(StubEmailVerification);
+stub_usecase!(StubPasswordReset);
 
 /// List stubs return an empty page so query parsing is the only variable.
 /// An empty page, for the list stubs whose result is now a `PageSlice`.
@@ -855,6 +856,42 @@ impl ManageEmailVerification for StubEmailVerification {
     }
 }
 
+impl PasswordReset for StubPasswordReset {
+    fn request_reset<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::auth::password_reset::RequestPasswordReset,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::auth::password_reset::PasswordResetChallenge>
+    {
+        unreachable_repository()
+    }
+
+    fn resend_reset<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::auth::password_reset::ResendPasswordReset,
+    ) -> UsecaseFuture<'a, pas_hq_app::domain::usecases::auth::password_reset::PasswordResetChallenge>
+    {
+        unreachable_repository()
+    }
+
+    fn verify_reset<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::auth::password_reset::VerifyPasswordReset,
+    ) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+
+    fn complete_reset<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: pas_hq_app::domain::usecases::auth::password_reset::CompletePasswordReset,
+    ) -> UsecaseFuture<'a, ()> {
+        unreachable_repository()
+    }
+}
+
 /// Build the test router with fixed build metadata.
 pub(crate) fn stub_app() -> axum::Router {
     router(
@@ -878,6 +915,7 @@ pub(crate) fn stub_dependencies() -> Dependencies {
     Dependencies {
         create_app_context: Arc::new(StubContext { logger }),
         session: Arc::new(StubSession),
+        password_reset: Arc::new(StubPasswordReset),
         validate_api_key: Arc::new(StubApiKeyAuth),
         manage_api_key: Arc::new(StubManageApiKey),
         manage_own_api_key: Arc::new(StubManageOwnApiKey),

@@ -2,10 +2,11 @@ use std::sync::Arc;
 
 use crate::domain::{
     contracts::{
-        caching::{ApiKeyClaimsCache, EmailVerificationCache},
+        caching::{ApiKeyClaimsCache, EmailVerificationCache, PasswordResetCache},
         repository::{
             api_key::ApiKeyRepository,
             base_auth::{BaseAuthRepository, UpdateArgs as BaseAuthUpdateArgs},
+            password_reset::PasswordResetRepository,
             user::{UpdateArgs, UserRepository},
         },
         storage::{ObjectScope, ObjectStorage},
@@ -34,6 +35,8 @@ pub struct AccountManagement {
     api_keys: Arc<dyn ApiKeyRepository>,
     api_key_cache: Arc<dyn ApiKeyClaimsCache>,
     email_verification_cache: Arc<dyn EmailVerificationCache>,
+    password_resets: Arc<dyn PasswordResetRepository>,
+    password_reset_cache: Arc<dyn PasswordResetCache>,
     storage: Arc<dyn ObjectStorage>,
     validator: Arc<dyn UserValidator>,
     auth_validator: Arc<dyn AuthValidator>,
@@ -48,6 +51,8 @@ impl AccountManagement {
         api_keys: Arc<dyn ApiKeyRepository>,
         api_key_cache: Arc<dyn ApiKeyClaimsCache>,
         email_verification_cache: Arc<dyn EmailVerificationCache>,
+        password_resets: Arc<dyn PasswordResetRepository>,
+        password_reset_cache: Arc<dyn PasswordResetCache>,
         storage: Arc<dyn ObjectStorage>,
         validator: Arc<dyn UserValidator>,
         auth_validator: Arc<dyn AuthValidator>,
@@ -59,6 +64,8 @@ impl AccountManagement {
             api_keys,
             api_key_cache,
             email_verification_cache,
+            password_resets,
+            password_reset_cache,
             storage,
             validator,
             auth_validator,
@@ -336,6 +343,35 @@ impl ManageAccount for AccountManagement {
                         );
                     }
                     self.email_verification_cache.remove(context, user_id).await;
+
+                    match self
+                        .password_resets
+                        .find_by_user(context, None, user_id)
+                        .await
+                    {
+                        Ok(Some(reset)) => {
+                            if let Err(error) = self
+                                .password_resets
+                                .delete_by_user(context, None, user_id)
+                                .await
+                            {
+                                self.log_repository_error(
+                                    context,
+                                    "application/profile/account/update",
+                                    &error,
+                                );
+                            }
+                            self.password_reset_cache
+                                .remove(context, &reset.session_id)
+                                .await;
+                        }
+                        Ok(None) => {}
+                        Err(error) => self.log_repository_error(
+                            context,
+                            "application/profile/account/update",
+                            &error,
+                        ),
+                    }
                 }
             }
 

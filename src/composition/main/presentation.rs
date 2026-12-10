@@ -20,6 +20,7 @@ pub fn build(application: &Application, app_info: AppInfo) -> Presentation {
             Dependencies {
                 create_app_context: application.create_app_context.clone(),
                 session: application.session.clone(),
+                password_reset: application.password_reset.clone(),
                 validate_api_key: application.validate_api_key.clone(),
                 manage_role: application.manage_role.clone(),
                 manage_permission: application.manage_permission.clone(),

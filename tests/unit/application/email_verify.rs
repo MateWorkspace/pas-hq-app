@@ -108,6 +108,15 @@ impl BaseAuthRepository for FakeBaseAuth {
         Box::pin(async { Ok(None) })
     }
 
+    fn find_for_password_reset<'a>(
+        &'a self,
+        _: &'a AppContext,
+        _: Option<&'a mut dyn DbExecutor>,
+        _: &'a str,
+    ) -> RepositoryFuture<'a, Option<BaseAuth>> {
+        Box::pin(async { Ok(None) })
+    }
+
     fn update<'a>(
         &'a self,
         _: &'a AppContext,

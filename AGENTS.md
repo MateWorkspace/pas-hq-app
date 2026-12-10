@@ -69,7 +69,7 @@ that the schema cannot express. Keep them accurate — several of them (SKU
 identity, price fallback, movement snapshots, cascade semantics) are
 load-bearing.
 
-Seventeen tables, in dependency order:
+Eighteen tables, in dependency order:
 
 | Table                        | Purpose                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -78,6 +78,7 @@ Seventeen tables, in dependency order:
 | `users`                      | Application identities. Exactly one `role_id`. `is_active` gates login; `suspended_until` suspends without deactivating.                   |
 | `role_permission`            | The only source of effective authorization. Unique per `(role_id, permission_id)`.                                                         |
 | `base_auths`                 | Login credentials, one per user: username/password plus optional verified email and phone. Only the bcrypt hash is stored.                 |
+| `password_resets`            | One active password-reset challenge per user: keyed OTP digest, opaque session id, expiry/sent times, attempts, and verified-at.           |
 | `api_keys`                   | Long-lived credentials. Stores a SHA-256 digest, a display-redacted preview, and `is_active`. Multiple per user, unique `(user_id, name)`. |
 | `locations`                  | Sites that hold stock: `kind` is `store` or `warehouse`. `address` is free text, independent of the coordinates.                           |
 | `products`                   | Product model identified by `(brand, model, manufacturer)`. `code` is required and catalog-unique; `description` is long-form Markdown; `currency` is the ISO 4217 code every price uses. |
@@ -101,6 +102,12 @@ Seventeen tables, in dependency order:
   challenge columns are either all null or all set. A send replaces the previous
   challenge; five failures discard it. Changing or clearing the email address
   resets verification and removes the challenge.
+- **A password reset is one active challenge per user.** `password_resets` stores
+  only the keyed digest and an opaque session id; `verified_at` gates the password
+  step, and `expires_at` is extended after verification. A new request replaces
+  the row, five wrong codes discard it, and successful completion changes the
+  password and consumes the row in one transaction. Changing the email address
+  invalidates any pending reset.
 - **Price scoping.** `NULL location_id` is the global price. Two partial unique
   indexes keep the scopes apart — `sku_id` where the location is null, and
   `(sku_id, location_id)` where it is not. A plain unique index would allow
@@ -274,11 +281,11 @@ RepositoryError>>`) and `Pagination`. Every method takes `&AppContext` first,
 - `contracts/utility/` — `Logger`, `Password`, `Token`, `ApiKey`, `Otp`,
   `AppContextFactory`, and the transactor (`DbExecutor` + `Transactor`).
 - `contracts/caching/` — `Cache` (byte-oriented, async), `ApiKeyClaimsCache`
-  (typed on `AccessClaims`), and `EmailVerificationCache` for the active OTP
-  challenge.
-- `contracts/messaging/` — `EmailVerificationMailer`: deliver a verification
-  code through the relay chain. Messaging is its own group because it is an
-  outside service, not a repository or a local utility.
+  (typed on `AccessClaims`), `EmailVerificationCache` for the active OTP
+  challenge, and `PasswordResetCache` for the active reset challenge.
+- `contracts/messaging/` — `EmailVerificationMailer` and `PasswordResetMailer`:
+  deliver their respective codes through one relay chain. Messaging is its own
+  group because it is an outside service, not a repository or a local utility.
 - `contracts/storage/` — `ObjectStorage`: put, remove, and presign an object,
   taking an `ObjectScope` (`Avatar` or `ProductImage`) so the application names what
   an object is and the adapter resolves the folder. Its own group rather than a
@@ -364,14 +371,15 @@ Logger> }` and implements the contract. Every method follows the same shape:
 **Caching** — `caching/`:
 
 - `cache/moka.rs` and `cache/redis.rs` both implement `Cache`. Moka is
-  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). The four
-  kinds are `Individual`, `List`, `ApiKey`, and `EmailVerification`, each with
-  its own configured lifetime. Cache failures are logged and treated as misses,
-  never as domain errors.
+  in-process; Redis is out-of-process with per-kind TTL (`SET … EX`). The five
+  kinds are `Individual`, `List`, `ApiKey`, `EmailVerification`, and
+  `PasswordReset`, each with its own configured lifetime. Cache failures are
+  logged and treated as misses, never as domain errors.
 - `api_key.rs` wraps any `Cache` to store `AccessClaims` under the key digest
   with `CacheKind::ApiKey`. `email_verification.rs` stores the active OTP
-  challenge under the user id with `CacheKind::EmailVerification`. Entries are
-  removed by exact key, so no namespace is needed.
+  challenge under the user id with `CacheKind::EmailVerification`.
+  `password_reset.rs` stores the reset challenge under its session id with
+  `CacheKind::PasswordReset`. Entries are removed by exact key.
 
 **Utilities** — `utility/`:
 
@@ -411,14 +419,15 @@ use. It mirrors `domain/contracts/validator/`.
 
 **Messaging** — `messaging/email_verify/smtp.rs`:
 
-- `SmtpEmailVerificationMailer` holds one `lettre` transport per configured
-  relay and the `PASHQ_SMTP_FROM` mailbox. It tries the primary, falls back only
-  when `PASHQ_SMTP_SERVER_1` is non-empty, and gives each attempt a five-second
-  timeout.
+- One `SmtpSender` owns the configured `lettre` transports and the
+  `PASHQ_SMTP_FROM` mailbox. `SmtpEmailVerificationMailer` and
+  `SmtpPasswordResetMailer` supply their own subject/body over that shared chain.
+  It tries the primary, falls back only when `PASHQ_SMTP_SERVER_1` is non-empty,
+  and gives each attempt a five-second timeout.
 - Port 465 uses implicit TLS; every other port uses STARTTLS. Credentials are
-  per relay and never logged. `DisabledEmailVerificationMailer` reports the
-  capability as unavailable when no primary is configured.
-- The OTP is never logged. Failure metadata names the relay index and a stable
+  per relay and never logged. The disabled mailers report the capability as
+  unavailable when no primary is configured.
+- Codes are never logged. Failure metadata names the relay index and a stable
   error code only.
 
 **Object storage** — `storage/avatar/`:
@@ -589,6 +598,8 @@ This keeps every mapping traceable to a single call site.
 GET    /version                      (public: build name and version only)
 
 POST   /auth/sign-in                 POST   /auth/refresh
+POST   /auth/password-reset          POST   /auth/password-reset/resend
+POST   /auth/password-reset/verify   POST   /auth/password-reset/complete
 GET    /auth/me                      (protected: live user + permissions)
 
 GET    /profile                      PATCH  /profile
@@ -658,6 +669,14 @@ identifier: an exact username, a case-insensitive **verified** email, or a
 international `+…` form, or a national form with a leading zero. Unverified
 contacts are never login identifiers; a failed identifier and a wrong password
 answer identically.
+
+Password recovery is a four-call public flow: request/resend returns a masked
+email hint, opaque session id, expiry, and resend interval; verify consumes the
+OTP and authorises the session; complete sets the new password and consumes the
+session. Recovery accepts only a username or a **verified** email. An unknown
+account and an account without a verified email answer identically with the
+contact-the-administrator message. Five wrong codes discard the challenge, and
+changing the email invalidates any pending reset.
 
 `GET /api-keys` accepts `name_contains`, matched against the key name **and** its
 owner's display name. Every API-key response carries `user_name`, projected from
@@ -862,7 +881,9 @@ list.
 | `PASHQ_SMTP_FROM`                   | —                        | sender mailbox, required when SMTP is configured                    |
 | `PASHQ_EMAIL_VERIF_OTP_EXPIRY`      | `5m`                     | code lifetime; accepts `ms`, `s`, `m`, `h`                         |
 | `PASHQ_EMAIL_VERIF_OTP_RESEND_AFTER`| `20s`                    | minimum wait before another send                                    |
-| `PASHQ_EMAIL_VERIF_OTP_SECRET`      | —                        | keyed-hash secret, required when SMTP is configured                 |
+| `PASHQ_EMAIL_VERIF_OTP_SECRET`      | —                        | keyed-hash secret for both OTP flows, required when SMTP is set     |
+| `PASHQ_PASSWORD_RESET_OTP_EXPIRY`   | `10m`                    | reset code lifetime; accepts `ms`, `s`, `m`, `h`                   |
+| `PASHQ_PASSWORD_RESET_OTP_RESEND_AFTER` | `30s`                | minimum wait before another reset send                              |
 | `PASHQ_HTTP_ADDR`                   | `0.0.0.0:8080`           | socket address                                                      |
 | `PASHQ_SHUTDOWN_TIMEOUT_MS`         | `15000`                  | positive milliseconds                                               |
 
@@ -906,7 +927,7 @@ tests/unit/domain/          models, error codes, cache contract,
                             repository and usecase object safety
 tests/unit/infrastructure/  logger, password, token, transactor, validators,
                             cache, app context, repository decorator
-tests/unit/application/     permission guard, api keys, email verification
+tests/unit/application/     permission guard, api keys, email verification, password reset
 tests/unit/presentation/    router behavior, query parsing
 tests/unit/config/          placeholder: config behavior is covered inline
 ```

@@ -27,6 +27,7 @@ pub(crate) fn public_routes() -> Router<Arc<Dependencies>> {
     Router::new()
         .route("/v1/auth/sign-in", post(sign_in))
         .route("/v1/auth/refresh", post(refresh))
+        .merge(super::password_reset::routes())
 }
 
 /// Session reads. Runs under the authenticated context so the caller's own

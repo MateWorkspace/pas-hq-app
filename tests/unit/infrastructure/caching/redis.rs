@@ -39,6 +39,7 @@ async fn redis_cache_round_trips_values() {
         Duration::from_secs(5),
         Duration::from_secs(30),
         Duration::from_secs(300),
+        Duration::from_secs(600),
         Arc::new(NoopLogger),
     )
     .await

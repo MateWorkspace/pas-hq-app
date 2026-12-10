@@ -3,8 +3,8 @@ use std::{error::Error as StdError, fmt};
 use crate::domain::contracts::caching::ImageScope;
 
 use super::{
-    ApiKeyError, EmailVerificationError, PasswordError, RepositoryError, StorageError, TokenError,
-    ValidatorError,
+    ApiKeyError, EmailVerificationError, PasswordError, PasswordResetError, RepositoryError,
+    StorageError, TokenError, ValidatorError,
 };
 
 /// Application failures preserve the classification of the capability that failed.
@@ -16,6 +16,7 @@ pub enum UsecaseError {
     Token(TokenError),
     ApiKey(ApiKeyError),
     EmailVerification(EmailVerificationError),
+    PasswordReset(PasswordResetError),
     Storage(StorageError),
     Forbidden,
     Unauthorized,
@@ -56,6 +57,7 @@ impl UsecaseError {
             Self::Token(error) => error.code(),
             Self::ApiKey(error) => error.code(),
             Self::EmailVerification(error) => error.code(),
+            Self::PasswordReset(error) => error.code(),
             Self::Storage(error) => error.code(),
             Self::Forbidden => "FORBIDDEN",
             Self::Unauthorized => "UNAUTHORIZED",
@@ -77,6 +79,7 @@ impl fmt::Display for UsecaseError {
             Self::Token(error) => error.fmt(formatter),
             Self::ApiKey(error) => error.fmt(formatter),
             Self::EmailVerification(error) => error.fmt(formatter),
+            Self::PasswordReset(error) => error.fmt(formatter),
             Self::Storage(error) => error.fmt(formatter),
             Self::Forbidden => formatter.write_str("permission is required for this operation"),
             Self::Unauthorized => formatter.write_str("the request is not authenticated"),
@@ -111,6 +114,7 @@ impl StdError for UsecaseError {
             Self::Token(error) => Some(error),
             Self::ApiKey(error) => Some(error),
             Self::EmailVerification(error) => Some(error),
+            Self::PasswordReset(error) => Some(error),
             Self::VariantHasNoSelections
             | Self::SkuDeletionRefused { .. }
             | Self::ImageLimitReached { .. }
@@ -155,6 +159,12 @@ impl From<ApiKeyError> for UsecaseError {
 impl From<EmailVerificationError> for UsecaseError {
     fn from(error: EmailVerificationError) -> Self {
         Self::EmailVerification(error)
+    }
+}
+
+impl From<PasswordResetError> for UsecaseError {
+    fn from(error: PasswordResetError) -> Self {
+        Self::PasswordReset(error)
     }
 }
 

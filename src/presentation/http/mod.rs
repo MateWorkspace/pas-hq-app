@@ -14,6 +14,7 @@ pub use crate::presentation::http::middleware::RequestContext;
 pub struct Dependencies {
     pub create_app_context: Arc<dyn crate::domain::usecases::misc::CreateAppContext>,
     pub session: Arc<dyn crate::domain::usecases::auth::Session>,
+    pub password_reset: Arc<dyn crate::domain::usecases::auth::PasswordReset>,
     pub validate_api_key: Arc<dyn crate::domain::usecases::auth::ApiKeyAuth>,
 
     pub manage_role: Arc<dyn crate::domain::usecases::access::ManageRole>,

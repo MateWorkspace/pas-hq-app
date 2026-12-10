@@ -138,3 +138,27 @@ contacts; a unique index still permits multiple NULL values.
         phone    [unique, name: 'uq_base_auths_phone']
     }
 }
+
+Table password_resets [headercolor: #B45309] {
+    Note: '''
+One active password reset per user. Only the keyed digest of the reset code and the
+opaque browser-held session id are stored. verified_at is set after the OTP succeeds;
+completion requires it and extends expires_at to the password step's window.
+'''
+
+    id          BIGINT      [pk, increment]
+    user_id     BIGINT      [not null]
+    otp_hash    TEXT        [not null, note: 'Keyed digest of the active reset code; never exposed.']
+    session_id  TEXT        [not null, note: 'Opaque reset session required for resend, verify, and completion.']
+    expires_at  timestamptz [not null, note: 'Code expiry; extended after OTP verification for the password step.']
+    sent_at     timestamptz [not null, note: 'When the code was issued; enforces the resend interval.']
+    attempts    INTEGER     [not null, default: 0, note: 'Failed OTP attempts; discarded at the limit.']
+    verified_at timestamptz [note: 'Set once the OTP verifies; completion requires it.']
+    created_at  timestamptz [not null, default: `NOW()`]
+    updated_at  timestamptz
+
+    Indexes {
+        user_id    [unique, name: 'uq_password_resets_user_id']
+        session_id [unique, name: 'uq_password_resets_session_id']
+    }
+}

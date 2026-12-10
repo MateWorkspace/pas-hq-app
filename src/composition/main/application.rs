@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::{
     application::{
         access::{ApiKeyManagement, PermissionManagement, RoleManagement, UserManagement},
-        auth::{ApiKeyAuthentication, SessionUsecase},
+        auth::{ApiKeyAuthentication, PasswordResetManagement, SessionUsecase},
         catalog::{
             CurrencyManagement, ImageManagement, PriceManagement, ProductCurrencyConversion,
             ProductManagement, SkuManagement, VariantManagement,
@@ -21,7 +21,7 @@ use crate::{
         models::AppEnv,
         usecases::{
             access::{ManageApiKey, ManagePermission, ManageRole, ManageUser},
-            auth::{ApiKeyAuth, Session},
+            auth::{ApiKeyAuth, PasswordReset, Session},
             catalog::{
                 ChangeProductCurrency, ManageCurrency, ManagePrice, ManageProduct,
                 ManageProductImage, ManageSku, ManageSkuImage, ManageVariant,
@@ -49,6 +49,7 @@ use super::infrastructure::Infrastructure;
 pub struct Application {
     pub create_app_context: Arc<dyn CreateAppContext>,
     pub session: Arc<dyn Session>,
+    pub password_reset: Arc<dyn PasswordReset>,
     pub validate_api_key: Arc<dyn ApiKeyAuth>,
 
     pub manage_role: Arc<dyn ManageRole>,
@@ -117,6 +118,20 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         logger.clone(),
     ));
 
+    let password_reset: Arc<dyn PasswordReset> = Arc::new(PasswordResetManagement::new(
+        infrastructure.base_auths.clone(),
+        infrastructure.password_resets.clone(),
+        infrastructure.password_reset_cache.clone(),
+        infrastructure.password_reset_mailer.clone(),
+        infrastructure.otp.clone(),
+        password.clone(),
+        infrastructure.auth_validator.clone(),
+        infrastructure.email_verification_validator.clone(),
+        logger.clone(),
+        env.password_reset_otp_expiry,
+        env.password_reset_otp_resend_after,
+    ));
+
     let manage_role: Arc<dyn ManageRole> = Arc::new(RoleManagement::new(
         infrastructure.roles.clone(),
         infrastructure.permission_guard_cache.clone(),
@@ -166,6 +181,8 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
         infrastructure.api_keys.clone(),
         infrastructure.api_key_cache.clone(),
         infrastructure.email_verification_cache.clone(),
+        infrastructure.password_resets.clone(),
+        infrastructure.password_reset_cache.clone(),
         infrastructure.object_storage.clone(),
         infrastructure.user_validator.clone(),
         infrastructure.auth_validator.clone(),
@@ -295,6 +312,7 @@ pub fn build(infrastructure: Infrastructure, logger: Arc<dyn Logger>, env: &AppE
     Application {
         create_app_context,
         session,
+        password_reset,
         validate_api_key,
         manage_role,
         manage_permission,

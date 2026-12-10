@@ -154,6 +154,36 @@ impl BaseAuthRepository for PostgresBaseAuth {
         })
     }
 
+    fn find_for_password_reset<'a>(
+        &'a self,
+        context: &'a AppContext,
+        executor: Option<&'a mut dyn DbExecutor>,
+        identifier: &'a str,
+    ) -> RepositoryFuture<'a, Option<BaseAuth>> {
+        Box::pin(async move {
+            let mut pool_executor = PoolExecutor::new(self.database.clone());
+            let executor = match executor {
+                Some(executor) => &mut *executor,
+                None => &mut pool_executor,
+            };
+            let result: Result<Option<BaseAuth>, OperationError> = async {
+                let mut query = query::find_for_password_reset(identifier);
+                match executor.fetch_optional(query.build()).await? {
+                    Some(row) => Ok(Some(scan::base_auth::decode(&row)?)),
+                    None => Ok(None),
+                }
+            }
+            .await;
+            finish(
+                self.logger.as_ref(),
+                context,
+                "repository/base_auth/find_for_password_reset",
+                result,
+                || RepositoryError::BaseAuthNotFound,
+            )
+        })
+    }
+
     fn update<'a>(
         &'a self,
         context: &'a AppContext,

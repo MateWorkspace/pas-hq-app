@@ -2,6 +2,7 @@ pub(crate) mod api_key;
 pub(crate) mod base_auth;
 pub(crate) mod inventory;
 pub(crate) mod location;
+pub(crate) mod password_reset;
 pub(crate) mod permission;
 pub(crate) mod price;
 pub(crate) mod product;
